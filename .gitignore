@@ -1,0 +1,13 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.tmp
+
+# Node / Clasp
+node_modules/
+.clasp.json
+.clasprc.json

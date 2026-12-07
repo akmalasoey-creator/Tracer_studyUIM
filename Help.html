@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bantuan - Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+</head>
+<body>
+<header class="site-header" role="banner">
+  <div class="container container--narrow" style="display:flex;align-items:center;justify-content:space-between;">
+    <a href="?page=index" class="site-logo">
+      <span class="site-logo-img" role="img" aria-label="Logo Universitas Islam Madura"></span>
+      <span>Tracer Study FTUIM</span>
+    </a>
+    <nav class="site-nav">
+      <a href="?page=index" class="site-nav-link">Beranda</a>
+      <a href="?page=status" class="site-nav-link">Cek Status</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container container--narrow" style="padding: var(--sp-5) var(--sp-3) var(--sp-6);">
+  <h1 class="mb-4">❓ Bantuan</h1>
+
+  <!-- Panduan Pengisian -->
+  <div class="card mb-4">
+    <h2 class="mb-3">Panduan Pengisian</h2>
+    <ol style="padding-left: var(--sp-4); line-height: 2; color: var(--color-text-muted); font-size: var(--font-size-sm);">
+      <li>Buka halaman <a href="?page=index">Beranda</a> dan tekan <strong>Isi Tracer Study</strong>.</li>
+      <li>Baca dan setujui persetujuan penggunaan data.</li>
+      <li>Isi identitas diri (NIM, nama, program studi, dll).</li>
+      <li>Pilih status Anda saat ini (bekerja, wirausaha, studi, dll).</li>
+      <li>Lengkapi informasi sesuai status yang dipilih.</li>
+      <li>Berikan masukan dan saran untuk fakultas.</li>
+      <li>Tinjau ulang jawaban dan kirim.</li>
+    </ol>
+    <p class="text-sm text-muted mt-3">💡 Anda bisa menyimpan sementara (draft) kapan saja dan melanjutkan nanti.</p>
+  </div>
+
+  <!-- FAQ -->
+  <div class="card">
+    <h2 class="mb-3">Pertanyaan yang Sering Diajukan (FAQ)</h2>
+
+    <div class="accordion-item">
+      <button class="accordion-trigger" aria-expanded="false" onclick="toggleAccordion(this)">
+        Berapa lama waktu pengisian?
+        <span class="arrow">▼</span>
+      </button>
+      <div class="accordion-body">
+        Pengisian membutuhkan waktu sekitar 10 menit. Anda bisa menyimpan sementara jika belum selesai.
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <button class="accordion-trigger" aria-expanded="false" onclick="toggleAccordion(this)">
+        Bagaimana jika koneksi internet terputus saat mengisi?
+        <span class="arrow">▼</span>
+      </button>
+      <div class="accordion-body">
+        Sistem akan menyimpan jawaban Anda secara otomatis setiap 60 detik. Jika koneksi putus, data cadangan tersimpan di browser Anda. Saat kembali mengisi, masukkan NIM yang sama untuk memuat draft terakhir.
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <button class="accordion-trigger" aria-expanded="false" onclick="toggleAccordion(this)">
+        Apakah data saya aman?
+        <span class="arrow">▼</span>
+      </button>
+      <div class="accordion-body">
+        Data Anda disimpan di Google Sheets yang hanya dapat diakses oleh admin resmi Fakultas Teknik UIM. Data tidak akan dibagikan ke pihak ketiga dan laporan menggunakan data agregat.
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <button class="accordion-trigger" aria-expanded="false" onclick="toggleAccordion(this)">
+        Saya lupa apakah sudah mengisi. Bagaimana cara mengecek?
+        <span class="arrow">▼</span>
+      </button>
+      <div class="accordion-body">
+        Gunakan halaman <a href="?page=status">Cek Status Pengisian</a>. Masukkan NIM Anda untuk melihat status: belum mengisi, draft, atau sudah selesai.
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <button class="accordion-trigger" aria-expanded="false" onclick="toggleAccordion(this)">
+        Bisakah saya mengubah jawaban setelah mengirim?
+        <span class="arrow">▼</span>
+      </button>
+      <div class="accordion-body">
+        Jawaban yang sudah dikirim tidak dapat diubah secara mandiri. Jika perlu koreksi, hubungi admin fakultas.
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <button class="accordion-trigger" aria-expanded="false" onclick="toggleAccordion(this)">
+        Draft saya hilang, apa yang harus dilakukan?
+        <span class="arrow">▼</span>
+      </button>
+      <div class="accordion-body">
+        Draft disimpan di server berdasarkan NIM. Cukup masukkan NIM yang sama saat membuka form dan draft akan dimuat otomatis. Perlu diketahui bahwa draft yang tidak diselesaikan dalam 90 hari dapat dihapus oleh admin.
+      </div>
+    </div>
+  </div>
+
+  <!-- Kontak -->
+  <div class="card mt-4">
+    <h2 class="mb-3">📞 Hubungi Kami</h2>
+    <p class="text-muted text-sm">Jika Anda mengalami kesulitan atau memiliki pertanyaan lain, hubungi admin tracer study:</p>
+    <p id="kontak-info" class="text-sm mt-2" style="font-weight:600;">Memuat informasi kontak...</p>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">Fakultas Teknik, Universitas Islam Madura</div>
+</footer>
+
+<?!= include('Script'); ?>
+<script>
+function toggleAccordion(btn) {
+  var body = btn.nextElementSibling;
+  var expanded = btn.classList.toggle('aktif');
+  body.classList.toggle('aktif');
+  btn.setAttribute('aria-expanded', expanded);
+}
+
+// Muat kontak
+panggilServer('getPengaturan', undefined, function(data) {
+  var kontak = data['kontak_fakultas'] || 'Fakultas Teknik, Universitas Islam Madura';
+  document.getElementById('kontak-info').textContent = kontak;
+});
+</script>
+</body>
+</html>

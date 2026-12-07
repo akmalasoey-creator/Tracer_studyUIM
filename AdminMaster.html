@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Master Data - Admin Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;"><div class="spinner"></div><span>Memuat...</span></div>
+<div id="toast-container"></div>
+
+<!-- Modal Prodi -->
+<div id="modal-prodi" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <h3 class="modal-judul" id="modal-prodi-judul">Tambah Prodi</h3>
+    <div class="form-group"><label class="form-label" for="p-kode">Kode <span class="required">*</span></label><input id="p-kode" class="form-control" placeholder="TI"></div>
+    <div class="form-group"><label class="form-label" for="p-nama">Nama Prodi <span class="required">*</span></label><input id="p-nama" class="form-control" placeholder="Teknik Informatika"></div>
+    <div class="form-group"><label class="form-label" for="p-jenjang">Jenjang</label>
+      <select id="p-jenjang" class="form-control"><option value="S1">S1</option><option value="S2">S2</option><option value="D3">D3</option><option value="D4">D4</option></select>
+    </div>
+    <div class="form-group"><label class="check-group"><input type="checkbox" id="p-aktif" checked> Aktif</label></div>
+    <div class="modal-aksi"><button class="btn btn-secondary" onclick="tutupModalProdi()">Batal</button><button class="btn btn-primary" onclick="simpanProdi()">Simpan</button></div>
+  </div>
+</div>
+
+<div class="admin-layout">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="admin-main">
+    <div class="topbar">
+      <div class="flex items-center gap-2">
+        <button id="hamburger-btn" class="hamburger-btn" aria-label="Buka menu" aria-expanded="false">☰</button>
+        <span class="topbar-judul">Master Data & Pengaturan</span>
+      </div>
+      <div id="topbar-user" class="topbar-user"></div>
+    </div>
+    <div class="admin-content">
+      <!-- Tab -->
+      <div class="tab-list" role="tablist">
+        <button class="tab-item aktif" onclick="gatiTabMaster('prodi')" role="tab">Program Studi</button>
+        <button class="tab-item" onclick="gatiTabMaster('pengaturan')" role="tab">Pengaturan Periode</button>
+      </div>
+
+      <!-- Tab: Prodi -->
+      <div id="tab-prodi" class="tab-panel aktif">
+        <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+          <span id="info-prodi" class="text-sm text-muted"></span>
+          <button class="btn btn-primary btn-sm" onclick="bukaModalProdi()">+ Tambah Prodi</button>
+        </div>
+        <div class="tabel-wrap">
+          <table class="tabel-data">
+            <thead><tr><th>Kode</th><th>Nama</th><th>Jenjang</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="tbody-prodi"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab: Pengaturan -->
+      <div id="tab-pengaturan" class="tab-panel">
+        <div class="card">
+          <h3 class="mb-4">Pengaturan Periode Tracer Study</h3>
+          <div class="form-group">
+            <label class="form-label" for="set-buka">Tanggal Buka</label>
+            <input type="date" id="set-buka" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="set-tutup">Tanggal Tutup</label>
+            <input type="date" id="set-tutup" class="form-control">
+            <span id="set-tutup-error" class="form-error" role="alert" aria-live="polite"></span>
+          </div>
+          <div class="form-group">
+            <label class="check-group"><input type="checkbox" id="set-aktif"> Aktifkan Tracer Study</label>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="set-kontak">Info Kontak Fakultas</label>
+            <input type="text" id="set-kontak" class="form-control" placeholder="Fakultas Teknik, Universitas Islam Madura">
+          </div>
+          <button class="btn btn-primary" onclick="simpanPengaturanUI()">💾 Simpan Pengaturan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<?!= include('Script'); ?>
+<?!= include('AdminScript'); ?>
+<script>
+(function() {
+  var daftarProdi = [];
+
+  document.getElementById('sidebar').innerHTML = getSidebarHTML();
+  initAdmin('admin', function() { initHamburger(); muatProdi(); muatPengaturan(); });
+
+  function muatProdi() {
+    panggilServer('getMaster', 'prodi', function(data) {
+      daftarProdi = data;
+      document.getElementById('info-prodi').textContent = data.length + ' program studi';
+      var html = '';
+      data.forEach(function(p) {
+        html += '<tr>'
+          + '<td>' + esc(p.kode) + '</td><td>' + esc(p.nama) + '</td><td>' + esc(p.jenjang) + '</td>'
+          + '<td><span class="badge ' + (p.aktif?'badge-success':'badge-warning') + '">' + (p.aktif?'Aktif':'Nonaktif') + '</span></td>'
+          + '<td><button type="button" class="btn btn-secondary btn-sm" data-kode="' + esc(p.kode) + '" onclick="editProdi(this.dataset.kode)">✏️</button></td>'
+          + '</tr>';
+      });
+      document.getElementById('tbody-prodi').innerHTML = html || '<tr><td colspan="5" class="text-center text-muted">Belum ada data prodi.</td></tr>';
+    });
+  }
+
+  function muatPengaturan() {
+    panggilServer('getPengaturan', undefined, function(data) {
+      if (data['periode_buka'])  document.getElementById('set-buka').value = data['periode_buka'];
+      if (data['periode_tutup']) document.getElementById('set-tutup').value = data['periode_tutup'];
+      document.getElementById('set-aktif').checked = String(data['tracer_aktif']).toUpperCase() === 'TRUE';
+      if (data['kontak_fakultas']) document.getElementById('set-kontak').value = data['kontak_fakultas'];
+    });
+  }
+
+  window.gatiTabMaster = function(tabId) {
+    document.querySelectorAll('.tab-item').forEach(function(t) { t.classList.remove('aktif'); });
+    document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('aktif'); });
+    document.querySelector('[onclick="gatiTabMaster(\'' + tabId + '\')"]').classList.add('aktif');
+    document.getElementById('tab-' + tabId).classList.add('aktif');
+  };
+
+  window.bukaModalProdi = function(p) {
+    document.getElementById('modal-prodi-judul').textContent = p ? 'Edit Prodi' : 'Tambah Prodi';
+    document.getElementById('p-kode').value = p ? p.kode : '';
+    document.getElementById('p-kode').disabled = !!p;
+    document.getElementById('p-nama').value = p ? p.nama : '';
+    document.getElementById('p-jenjang').value = p ? p.jenjang : 'S1';
+    document.getElementById('p-aktif').checked = p ? p.aktif : true;
+    document.getElementById('modal-prodi').classList.add('aktif');
+  };
+  window.tutupModalProdi = function() { document.getElementById('modal-prodi').classList.remove('aktif'); };
+
+  window.editProdi = function(kode) {
+    var p = daftarProdi.find(function(x) { return x.kode === kode; });
+    if (p) bukaModalProdi(p);
+  };
+
+  window.simpanProdi = function() {
+    var data = {
+      kode: document.getElementById('p-kode').value.trim(),
+      nama: document.getElementById('p-nama').value.trim(),
+      jenjang: document.getElementById('p-jenjang').value,
+      aktif: document.getElementById('p-aktif').checked
+    };
+    if (!data.kode || !data.nama) { tampilToast('Kode dan nama wajib diisi.', 'error'); return; }
+    panggilServer('simpanMaster', ['prodi', data], function() {
+      tutupModalProdi();
+      tampilToast('Prodi berhasil disimpan.', 'sukses');
+      muatProdi();
+    });
+  };
+
+  window.simpanPengaturanUI = function() {
+    var tutup = document.getElementById('set-tutup').value;
+    var buka  = document.getElementById('set-buka').value;
+    if (buka && tutup && new Date(tutup) <= new Date(buka)) {
+      document.getElementById('set-tutup-error').textContent = 'Tanggal tutup harus setelah tanggal buka';
+      document.getElementById('set-tutup-error').classList.add('visible');
+      return;
+    }
+    document.getElementById('set-tutup-error').textContent = '';
+    document.getElementById('set-tutup-error').classList.remove('visible');
+
+    var data = {
+      periode_buka: buka,
+      periode_tutup: tutup,
+      tracer_aktif: document.getElementById('set-aktif').checked ? 'TRUE' : 'FALSE',
+      kontak_fakultas: document.getElementById('set-kontak').value.trim()
+    };
+    panggilServer('simpanPengaturan', data, function() {
+      tampilToast('Pengaturan berhasil disimpan.', 'sukses');
+    });
+  };
+})();
+</script>
+</body>
+</html>

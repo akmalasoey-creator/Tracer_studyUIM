@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Error - Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+</head>
+<body>
+<header class="site-header" role="banner">
+  <div class="container container--narrow" style="display:flex;align-items:center;justify-content:space-between;">
+    <a href="?page=index" class="site-logo">
+      <span class="site-logo-img" role="img" aria-label="Logo Universitas Islam Madura"></span>
+      <span>Tracer Study FTUIM</span>
+    </a>
+    <a href="?page=help" class="site-nav-link">Bantuan</a>
+  </div>
+</header>
+
+<main class="container container--narrow" style="padding: var(--sp-6) var(--sp-3);">
+  <div class="card text-center" id="error-card">
+    <div style="font-size: 64px; margin-bottom: var(--sp-3);" id="error-ikon">⚠️</div>
+    <h1 id="error-judul" class="mb-3">Terjadi Kesalahan</h1>
+    <p id="error-pesan" class="text-muted mb-4">Halaman yang Anda cari tidak dapat ditampilkan.</p>
+    <div id="error-aksi" class="flex gap-3 justify-center flex-wrap">
+      <a href="?page=index" class="btn btn-primary">🏠 Kembali ke Beranda</a>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">Fakultas Teknik, Universitas Islam Madura</div>
+</footer>
+
+<?!= include('Script'); ?>
+<script>
+(function() {
+  var tipe = getUrlParam('tipe') || getUrlParam('tipeError') || '';
+
+  var config = {
+    'periode_belum': {
+      ikon: '📅', judul: 'Periode Belum Dibuka',
+      pesan: 'Pengisian tracer study belum dibuka. Silakan cek kembali nanti.',
+      aksi: '<a href="' + esc(buatUrl('index')) + '" target="_top" class="btn btn-primary">🏠 Beranda</a>'
+    },
+    'periode_tutup': {
+      ikon: '🔒', judul: 'Periode Sudah Ditutup',
+      pesan: 'Periode pengisian tracer study telah berakhir. Hubungi admin untuk informasi lebih lanjut.',
+      aksi: '<a href="' + esc(buatUrl('index')) + '" target="_top" class="btn btn-primary">🏠 Beranda</a><a href="' + esc(buatUrl('help')) + '" target="_top" class="btn btn-secondary">Bantuan</a>'
+    },
+    'akses_ditolak': {
+      ikon: '🚫', judul: 'Akses Ditolak',
+      pesan: 'Anda tidak memiliki izin untuk mengakses halaman ini.',
+      aksi: '<a href="' + esc(buatUrl('index')) + '" target="_top" class="btn btn-primary">🏠 Beranda</a><a href="' + esc(buatUrl('login')) + '" target="_top" class="btn btn-secondary">Login Admin</a>'
+    },
+    'tidak_ditemukan': {
+      ikon: '🔍', judul: 'Halaman Tidak Ditemukan',
+      pesan: 'Halaman yang Anda cari tidak ada.',
+      aksi: '<a href="' + esc(buatUrl('index')) + '" target="_top" class="btn btn-primary">🏠 Beranda</a>'
+    },
+    'server': {
+      ikon: '⚙️', judul: 'Kesalahan Server',
+      pesan: 'Layanan sedang mengalami gangguan. Silakan coba beberapa saat lagi.',
+      aksi: '<button onclick="navigasiKe(getUrlParam(\'page\') || \'index\')" class="btn btn-primary">🔄 Coba Lagi</button><a href="' + esc(buatUrl('index')) + '" target="_top" class="btn btn-secondary">🏠 Beranda</a>'
+    }
+  };
+
+  var c = config[tipe] || config['server'] || {};
+  if (c.ikon)   document.getElementById('error-ikon').textContent = c.ikon;
+  if (c.judul)  document.getElementById('error-judul').textContent = c.judul;
+  if (c.pesan)  document.getElementById('error-pesan').textContent = c.pesan;
+  if (c.aksi)   document.getElementById('error-aksi').innerHTML = c.aksi;
+
+  // Jika periode_belum, coba ambil tanggal buka
+  if (tipe === 'periode_belum') {
+    panggilServer('getPengaturan', undefined, function(data) {
+      if (data['periode_buka']) {
+        var tgl = new Date(data['periode_buka']);
+        document.getElementById('error-pesan').textContent =
+          'Pengisian tracer study dibuka pada ' + tgl.toLocaleDateString('id-ID', {day:'numeric',month:'long',year:'numeric'}) + '. Silakan kembali nanti.';
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

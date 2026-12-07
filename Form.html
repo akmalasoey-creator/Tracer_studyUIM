@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Form Tracer Study - FTUIM</title>
+  <?!= include('Style'); ?>
+  <style>
+    .langkah { display: none; animation: fadeIn .25s ease; }
+    .langkah.aktif { display: block; }
+    .draft-info {
+      background: var(--color-accent-light);
+      color: var(--color-accent-dark);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+    }
+    .skala-group { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+    .skala-btn {
+      width: 46px; height: 46px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--color-border);
+      background: var(--color-surface);
+      color: var(--color-text);
+      cursor: pointer;
+      font-family: var(--font-base);
+      font-weight: 700;
+      font-size: var(--font-size-base);
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s;
+    }
+    .skala-btn:hover { border-color: var(--color-primary); background: var(--color-primary-light); }
+    .skala-btn.terpilih { background: var(--color-primary-deep); color: #fff; border-color: var(--color-primary-deep); box-shadow: var(--shadow-card); }
+    .skala-btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+    .review-card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-card);
+    }
+    .review-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--color-surface-tint);
+    }
+    .review-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+    .review-card-icon {
+      width: 28px; height: 28px;
+      border-radius: var(--radius-sm);
+      background: var(--color-primary-light);
+      color: var(--color-primary-deep);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+    .review-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 5px 0;
+      font-size: var(--font-size-sm);
+    }
+    .review-label { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+    .review-value { font-weight: 600; text-align: right; max-width: 62%; word-break: break-word; color: var(--color-text); }
+
+    .duplikat-info {
+      background: var(--color-accent-light);
+      border: 1.5px solid var(--color-accent);
+      color: var(--color-accent-dark);
+      border-radius: var(--radius-md);
+      padding: var(--sp-4);
+      text-align: center;
+    }
+
+    .form-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 20px;
+      margin-top: 20px;
+      border-top: 1px solid var(--color-surface-tint);
+      flex-wrap: wrap;
+    }
+    .form-footer-right { display: flex; gap: 8px; flex-wrap: wrap; }
+    @media (max-width: 560px) {
+      .form-footer-bar { flex-direction: column-reverse; align-items: stretch; }
+      .form-footer-right { display: grid; grid-template-columns: 1fr 1.5fr; }
+      .form-footer-bar > button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;">
+  <div class="spinner"></div><span>Memproses...</span>
+</div>
+<div id="toast-container"></div>
+
+<!-- Header (Figma #1:787) -->
+<header class="site-header" role="banner">
+  <div class="container container--narrow" style="display:flex;align-items:center;justify-content:space-between;">
+    <a href="?page=index" class="site-logo">
+      <span class="site-logo-img" role="img" aria-label="Logo Universitas Islam Madura"></span>
+      <span>
+        <span style="display:block;font-size:15px;font-weight:700;color:var(--color-primary-deep);">Tracer Study</span>
+        <span style="display:block;font-size:11px;font-weight:500;color:var(--color-text-muted);">Fakultas Teknik UIM</span>
+      </span>
+    </a>
+    <div class="flex items-center gap-2">
+      <span class="badge badge-tint site-nav-hide-mobile"><span class="badge-dot" style="background:var(--color-accent-text);"></span>ALUMNI AKTIF</span>
+      <a href="?page=help" class="header-icon-btn" aria-label="Bantuan">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main class="container container--narrow" style="padding-top: 24px; padding-bottom: 48px;">
+  <!-- Top Breadcrumb & Security Metadata (Figma #1:581) -->
+  <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+    <nav class="breadcrumb mb-0" aria-label="Breadcrumb">
+      <a href="?page=index">Tracer Study</a>
+      <span>›</span>
+      <span id="breadcrumb-step" class="current">Langkah 1: Identitas</span>
+    </nav>
+    <span class="text-xs text-muted flex items-center" style="gap:4px;">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-deep)" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      SSL Terenkripsi FT-UIM
+    </span>
+  </div>
+
+  <div id="draft-banner" class="draft-info" style="display:none;">
+    📝 Draft tersimpan ditemukan. Data sebelumnya telah dimuat.
+  </div>
+  <div id="duplikat-info" class="duplikat-info mb-3" style="display:none;"></div>
+
+  <!-- Main Multi-step Card (Figma #1:594) -->
+  <div id="form-card" class="card card--elevated card--accent-top">
+    <div class="flex justify-between items-center mb-3" style="padding-bottom:10px;border-bottom:1px solid var(--color-surface-tint);">
+      <a href="?page=index" class="text-sm fw-700 flex items-center" style="gap:6px;color:var(--color-primary-deep);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Kembali ke Beranda
+      </a>
+      <span class="badge badge-gold-soft" style="font-size:11px;">T.A. 2024/2025</span>
+    </div>
+
+    <!-- Title & Progress (Figma #1:604) -->
+    <div class="progress-wrap">
+      <div class="progress-header">
+        <div>
+          <h1 id="step-heading" style="font-size:22px;">Identitas Alumni</h1>
+          <div id="progress-label" class="text-xs text-muted mt-1" role="status" aria-live="polite">Langkah 1 dari 5</div>
+        </div>
+        <span id="progress-pct" class="badge badge-tint" style="font-weight:700;">20% Selesai</span>
+      </div>
+      <div class="progress-bar" role="progressbar" aria-valuenow="1" aria-valuemin="1" aria-valuemax="5">
+        <div id="progress-fill" class="progress-fill" style="width:20%"></div>
+      </div>
+      <div id="step-pills" class="step-pills" aria-label="Indikator langkah"></div>
+    </div>
+
+    <!-- ═══ LANGKAH 1: IDENTITAS ═══ -->
+    <div id="langkah-1" class="langkah aktif" data-langkah="1">
+      <div class="callout-box mb-4">
+        <div class="callout-icon-soft" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        </div>
+        <p class="text-xs text-muted mb-0" style="line-height:1.5;">
+          Mohon isi identitas diri Anda dengan benar sesuai data ijazah dan riwayat akademik Fakultas Teknik UIM.
+        </p>
+      </div>
+
+      <div class="form-group">
+        <div class="form-label-row">
+          <label class="form-label" for="form-nim">Nomor Induk Mahasiswa (NIM) <span class="required">*</span></label>
+          <span class="text-xs text-muted">11 Digit Wajib</span>
+        </div>
+        <input type="text" id="form-nim" class="form-control" maxlength="11" placeholder="Contoh: 20210100001" inputmode="numeric" required>
+        <span id="form-nim-error" class="form-error" role="alert" aria-live="polite"></span>
+        <div class="form-hint">Contoh: 20210100001 (sesuai nomor pokok mahasiswa di PDDIKTI)</div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="form-nama">Nama Lengkap <span class="required">*</span></label>
+        <input type="text" id="form-nama" class="form-control" maxlength="100" placeholder="Nama lengkap sesuai ijazah" required>
+        <span id="form-nama-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="form-kode_prodi">Program Studi <span class="required">*</span></label>
+        <select id="form-kode_prodi" class="form-control" required>
+          <option value="">Pilih program studi</option>
+        </select>
+        <span id="form-kode_prodi-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="form-tahun_lulus">Tahun Lulus <span class="required">*</span></label>
+        <select id="form-tahun_lulus" class="form-control" required>
+          <option value="">Pilih tahun kelulusan</option>
+        </select>
+        <span id="form-tahun_lulus-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+
+      <div class="form-group">
+        <div class="form-label-row">
+          <label class="form-label" for="form-email">Email Aktif <span class="required">*</span></label>
+          <span id="email-lock-badge" class="badge badge-tint" style="font-size:11px;background:var(--color-primary-light);color:var(--color-primary-deep);display:none;">🔒 Terverifikasi via OTP</span>
+        </div>
+        <input type="email" id="form-email" class="form-control" placeholder="nama.alumni@example.com" required>
+        <span id="form-email-error" class="form-error" role="alert" aria-live="polite"></span>
+        <div id="email-hint" class="form-hint">Digunakan untuk konfirmasi dan pengiriman ringkasan tracer study</div>
+        <div id="email-lock-info" class="form-hint" style="display:none;color:var(--color-primary-deep);font-weight:600;">
+          ✓ Email ini telah diverifikasi melalui kode OTP dan dikunci.
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="form-hp">Nomor HP / WhatsApp <span class="required">*</span></label>
+        <input type="tel" id="form-hp" class="form-control" maxlength="13" placeholder="08xxxxxxxxxx" inputmode="tel" required>
+        <span id="form-hp-error" class="form-error" role="alert" aria-live="polite"></span>
+        <div class="form-hint">Awali dengan 08 (10–13 digit angka)</div>
+      </div>
+    </div>
+
+    <!-- ═══ LANGKAH 2: STATUS (Figma #1:815 & #1:999) ═══ -->
+    <div id="langkah-2" class="langkah" data-langkah="2">
+      <div class="callout-box mb-3">
+        <div class="callout-icon-soft" aria-hidden="true">🎓</div>
+        <div>
+          <div class="text-sm fw-700">Apa status Anda saat ini?</div>
+          <p class="text-xs text-muted mb-0">Pilih satu status yang paling menggambarkan aktivitas utama Anda setelah lulus dari Fakultas Teknik UIM.</p>
+        </div>
+      </div>
+
+      <div class="pilihan-stack" id="status-grid" role="radiogroup" aria-label="Status saat ini">
+        <div class="kartu-pilihan" data-value="bekerja" tabindex="0" role="radio" aria-checked="false">
+          <div class="kartu-pilihan-ikon" aria-hidden="true">💼</div>
+          <div class="kartu-pilihan-body">
+            <div class="kartu-pilihan-title">Bekerja (Penuh / Paruh Waktu)</div>
+            <div class="kartu-pilihan-desc">Bekerja di instansi pemerintah, BUMN, perusahaan swasta, yayasan, atau institusi lainnya.</div>
+            <span class="badge badge-tint kartu-pilihan-badge" style="background:var(--color-primary);color:#fff;">Terpilih</span>
+          </div>
+          <span class="kartu-pilihan-marker" aria-hidden="true">✓</span>
+        </div>
+
+        <div class="kartu-pilihan" data-value="wirausaha" tabindex="0" role="radio" aria-checked="false">
+          <div class="kartu-pilihan-ikon" aria-hidden="true">🏪</div>
+          <div class="kartu-pilihan-body">
+            <div class="kartu-pilihan-title">Wirausaha / Membuka Usaha</div>
+            <div class="kartu-pilihan-desc">Memiliki atau mengelola usaha mandiri, freelance profesional, konsultan, atau startup.</div>
+            <span class="badge badge-tint kartu-pilihan-badge" style="background:var(--color-primary);color:#fff;">Terpilih</span>
+          </div>
+          <span class="kartu-pilihan-marker" aria-hidden="true">✓</span>
+        </div>
+
+        <div class="kartu-pilihan" data-value="studi" tabindex="0" role="radio" aria-checked="false">
+          <div class="kartu-pilihan-ikon" aria-hidden="true">📚</div>
+          <div class="kartu-pilihan-body">
+            <div class="kartu-pilihan-title">Melanjutkan Studi</div>
+            <div class="kartu-pilihan-desc">Sedang menempuh program pascasarjana (S2/S3), pendidikan profesi, atau sertifikasi keahlian.</div>
+            <span class="badge badge-tint kartu-pilihan-badge" style="background:var(--color-primary);color:#fff;">Terpilih</span>
+          </div>
+          <span class="kartu-pilihan-marker" aria-hidden="true">✓</span>
+        </div>
+
+        <div class="kartu-pilihan" data-value="cari" tabindex="0" role="radio" aria-checked="false">
+          <div class="kartu-pilihan-ikon" aria-hidden="true">🔍</div>
+          <div class="kartu-pilihan-body">
+            <div class="kartu-pilihan-title">Sedang Mencari Kerja</div>
+            <div class="kartu-pilihan-desc">Aktif melamar pekerjaan, mengikuti seleksi rekrutmen, dan bersiap memasuki dunia industri.</div>
+            <span class="badge badge-tint kartu-pilihan-badge" style="background:var(--color-primary);color:#fff;">Terpilih</span>
+          </div>
+          <span class="kartu-pilihan-marker" aria-hidden="true">✓</span>
+        </div>
+
+        <div class="kartu-pilihan" data-value="belum" tabindex="0" role="radio" aria-checked="false">
+          <div class="kartu-pilihan-ikon" aria-hidden="true">⏳</div>
+          <div class="kartu-pilihan-body">
+            <div class="kartu-pilihan-title">Belum Memungkinkan Bekerja</div>
+            <div class="kartu-pilihan-desc">Mengalokasikan waktu mendampingi keluarga, pemulihan kesehatan, atau pertimbangan personal lainnya.</div>
+            <span class="badge badge-tint kartu-pilihan-badge" style="background:var(--color-primary);color:#fff;">Terpilih</span>
+          </div>
+          <span class="kartu-pilihan-marker" aria-hidden="true">✓</span>
+        </div>
+      </div>
+      <span id="form-status_kerja-error" class="form-error" role="alert" aria-live="polite"></span>
+
+      <div class="callout-box mt-3" style="background:rgba(222,233,252,0.55);">
+        <span class="text-xs text-muted">💡 Pilihan Anda menentukan pertanyaan lanjutan pada langkah berikutnya.</span>
+      </div>
+    </div>
+
+    <!-- ═══ LANGKAH 3: PEKERJAAN ═══ -->
+    <div id="langkah-3" class="langkah" data-langkah="3">
+      <div class="form-group" data-kode="Q_INST" data-kondisi="Q_STATUS=bekerja|wirausaha">
+        <label class="form-label" for="form-Q_INST">Nama Instansi / Perusahaan <span class="required">*</span></label>
+        <input type="text" id="form-Q_INST" class="form-control" placeholder="Nama tempat kerja / usaha" required>
+        <span id="form-Q_INST-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+      <div class="form-group" data-kode="Q_JENIS" data-kondisi="Q_STATUS=bekerja|wirausaha">
+        <label class="form-label" for="form-Q_JENIS">Jenis Instansi <span class="required">*</span></label>
+        <select id="form-Q_JENIS" class="form-control" required>
+          <option value="">-- Pilih --</option>
+          <option value="pemerintah">Pemerintah</option>
+          <option value="swasta">Swasta</option>
+          <option value="BUMN">BUMN</option>
+          <option value="wirausaha">Wirausaha</option>
+          <option value="lainnya">Lainnya</option>
+        </select>
+        <span id="form-Q_JENIS-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+      <div class="form-group" data-kode="Q_BIDANG" data-kondisi="Q_STATUS=bekerja|wirausaha">
+        <label class="form-label" for="form-Q_BIDANG">Bidang Pekerjaan <span class="required">*</span></label>
+        <select id="form-Q_BIDANG" class="form-control" required>
+          <option value="">-- Pilih --</option>
+          <option value="teknologi informasi">Teknologi Informasi</option>
+          <option value="konstruksi">Konstruksi</option>
+          <option value="manufaktur">Manufaktur</option>
+          <option value="pendidikan">Pendidikan</option>
+          <option value="jasa">Jasa</option>
+          <option value="lainnya">Lainnya</option>
+        </select>
+        <span id="form-Q_BIDANG-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+      <div class="form-group" data-kode="Q_POSISI" data-kondisi="Q_STATUS=bekerja|wirausaha">
+        <label class="form-label" for="form-Q_POSISI">Posisi / Jabatan <span class="required">*</span></label>
+        <input type="text" id="form-Q_POSISI" class="form-control" placeholder="Contoh: Software Engineer" required>
+        <span id="form-Q_POSISI-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+      <div class="form-group" data-kode="Q_MULAI_KERJA" data-kondisi="Q_STATUS=bekerja|wirausaha">
+        <label class="form-label" for="form-Q_MULAI_KERJA">Tahun Mulai Bekerja / Berwirausaha <span class="required">*</span></label>
+        <input type="number" id="form-Q_MULAI_KERJA" class="form-control" min="2000" max="2099" placeholder="Contoh: 2024" inputmode="numeric" required>
+        <span id="form-Q_MULAI_KERJA-error" class="form-error" role="alert" aria-live="polite"></span>
+        <div class="form-hint">Tahun 4 digit saat pertama kali mulai bekerja atau berwirausaha</div>
+      </div>
+      <div class="form-group" data-kode="Q_GAJI" data-kondisi="Q_STATUS=bekerja|wirausaha">
+        <label class="form-label" for="form-Q_GAJI">Rentang Pendapatan per Bulan <span class="required">*</span></label>
+        <select id="form-Q_GAJI" class="form-control" required>
+          <option value="">-- Pilih --</option>
+          <option value="di bawah 3 juta">Di bawah 3 juta</option>
+          <option value="3 sampai 5 juta">3 — 5 juta</option>
+          <option value="5 sampai 10 juta">5 — 10 juta</option>
+          <option value="di atas 10 juta">Di atas 10 juta</option>
+          <option value="tidak ingin menjawab">Tidak ingin menjawab</option>
+        </select>
+        <span id="form-Q_GAJI-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+      <div class="form-group" data-kode="Q_SESUAI" data-kondisi="Q_STATUS=bekerja|wirausaha">
+        <label class="form-label">Kesesuaian Pekerjaan dengan Bidang Studi <span class="required">*</span></label>
+        <p class="text-xs text-muted mb-2">1 = Sangat tidak sesuai, 5 = Sangat sesuai</p>
+        <div class="skala-group" id="skala-Q_SESUAI" role="radiogroup" aria-label="Skala kesesuaian"></div>
+        <span id="form-Q_SESUAI-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <!-- ═══ LANGKAH 4: PENDIDIKAN LANJUTAN ═══ -->
+    <div id="langkah-4" class="langkah" data-langkah="4">
+      <div class="form-group" data-kode="Q_LANJUT_JENJANG" data-kondisi="Q_STATUS=studi">
+        <label class="form-label" for="form-Q_LANJUT_JENJANG">Jenjang Studi Lanjut <span class="required">*</span></label>
+        <select id="form-Q_LANJUT_JENJANG" class="form-control" required>
+          <option value="">-- Pilih --</option>
+          <option value="S2">S2</option>
+          <option value="S3">S3</option>
+          <option value="profesi">Profesi</option>
+          <option value="lainnya">Lainnya</option>
+        </select>
+        <span id="form-Q_LANJUT_JENJANG-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="form-Q_LANJUT_KAMPUS">Nama Kampus / Universitas <span class="required">*</span></label>
+        <input type="text" id="form-Q_LANJUT_KAMPUS" class="form-control" placeholder="Nama kampus tempat melanjutkan studi" required>
+        <span id="form-Q_LANJUT_KAMPUS-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <!-- ═══ LANGKAH 5: MASUKAN ═══ -->
+    <div id="langkah-5" class="langkah" data-langkah="5">
+      <div class="form-group">
+        <label class="form-label">Penilaian Kompetensi yang Diperoleh <span class="required">*</span></label>
+        <p class="text-xs text-muted mb-2">1 = Sangat kurang, 5 = Sangat baik</p>
+        <div class="skala-group" id="skala-Q_KOMP" role="radiogroup" aria-label="Skala kompetensi"></div>
+        <span id="form-Q_KOMP-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="form-Q_SARAN">Saran untuk Fakultas</label>
+        <textarea id="form-Q_SARAN" class="form-control" rows="4" placeholder="Tuliskan saran Anda untuk pengembangan kurikulum dan layanan fakultas (opsional)"></textarea>
+        <span id="form-Q_SARAN-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <!-- ═══ LANGKAH 6: TINJAU ULANG (Figma #1:1179) ═══ -->
+    <div id="langkah-6" class="langkah" data-langkah="6">
+      <div class="callout-box mb-3">
+        <div class="callout-icon-soft" aria-hidden="true">✓</div>
+        <div>
+          <div class="text-sm fw-700">Pemeriksaan Data Akhir</div>
+          <p class="text-xs text-muted mb-0">Pastikan seluruh data yang Anda masukkan sudah lengkap dan akurat sebelum mengirim kuesioner ke Fakultas Teknik UIM.</p>
+        </div>
+      </div>
+
+      <div id="review-container"></div>
+
+      <div class="callout-box mt-3" style="background:rgba(174, 240, 215, 0.25); border:1px solid var(--color-primary-mint);">
+        <label class="check-group" for="cb-benar" style="width:100%;">
+          <input type="checkbox" id="cb-benar">
+          <div>
+            <div class="text-sm fw-700" style="color:var(--color-text);">Saya memastikan data yang saya isi sudah benar.</div>
+            <div class="text-xs text-muted">Data akan disimpan permanen untuk laporan akreditasi institusi dan tracer study universitas.</div>
+          </div>
+        </label>
+      </div>
+      <span id="cb-benar-error" class="form-error" role="alert" aria-live="polite"></span>
+    </div>
+
+    <!-- Privacy Guarantee -->
+    <div class="callout-box mt-4" style="padding:12px;">
+      <span aria-hidden="true">🔒</span>
+      <span class="text-xs text-muted">Kerahasiaan data Anda dilindungi berdasarkan ketentuan privasi data alumni Universitas Islam Madura.</span>
+    </div>
+
+    <!-- Navigasi Bawah -->
+    <div class="form-footer-bar">
+      <button id="btn-draft" class="btn btn-text" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        <span>Simpan Sementara</span>
+      </button>
+      <div class="form-footer-right">
+        <button id="btn-kembali" class="btn btn-secondary" type="button" style="display:none;">← Kembali</button>
+        <button id="btn-lanjut" class="btn btn-primary" type="button">Lanjut →</button>
+        <button id="btn-kirim" class="btn btn-primary" type="button" style="display:none;">Kirim Jawaban ✓</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Modal konfirmasi -->
+<div id="modal-konfirmasi" class="modal-backdrop" role="dialog" aria-labelledby="modal-konfirmasi-judul" aria-modal="true">
+  <div class="modal">
+    <h3 id="modal-konfirmasi-judul" class="modal-judul">Konfirmasi Pengiriman</h3>
+    <p id="modal-konfirmasi-pesan" class="text-sm text-muted"></p>
+    <div class="modal-aksi">
+      <button id="modal-btn-tidak" class="btn btn-secondary">Batal</button>
+      <button id="modal-btn-ya" class="btn btn-primary">Ya, Kirim</button>
+    </div>
+  </div>
+</div>
+
+<footer class="site-footer">
+  <div class="container flex justify-between items-center flex-wrap gap-2">
+    <span><strong>Fakultas Teknik - Universitas Islam Madura</strong></span>
+    <span>© 2025 FT UIM Pamekasan</span>
+  </div>
+</footer>
+
+<?!= include('Script'); ?>
+<script>
+(function() {
+  var langkahAktif = 1;
+  var statusKerja = '';
+  var draftId = null;
+  var draftLoaded = false;
+  var autoSaveTimer = null;
+  var dataBerubah = false;
+  var sesiResponden = typeof ambilSesiResponden === 'function' ? ambilSesiResponden() : null;
+
+  var STEP_META = {
+    1: { judul: 'Identitas Alumni', pendek: 'Identitas' },
+    2: { judul: 'Status Saat Ini', pendek: 'Status' },
+    3: { judul: 'Informasi Pekerjaan', pendek: 'Pekerjaan' },
+    4: { judul: 'Pendidikan Lanjutan', pendek: 'Studi' },
+    5: { judul: 'Kompetensi & Saran', pendek: 'Masukan' },
+    6: { judul: 'Tinjau Jawaban Anda', pendek: 'Tinjau' }
+  };
+
+  /**
+   * Evaluasi kondisi multi-nilai (contoh: "Q_STATUS=bekerja|wirausaha").
+   */
+  function cekKondisiTampil(kondisi, jawabanMap) {
+    var k = String(kondisi || '').trim();
+    if (!k || k === '-') return true;
+    var idx = k.indexOf('=');
+    if (idx <= 0) return true;
+    var field = k.slice(0, idx).trim();
+    var allowed = k.slice(idx + 1).split('|').map(function(v) { return v.trim(); });
+    var current = String((jawabanMap && jawabanMap[field]) || '').trim();
+    return allowed.indexOf(current) !== -1;
+  }
+
+  function terapkanKondisiPertanyaan() {
+    var jawabanMap = { Q_STATUS: statusKerja };
+    document.querySelectorAll('[data-kondisi]').forEach(function(el) {
+      var tampil = cekKondisiTampil(el.getAttribute('data-kondisi'), jawabanMap);
+      el.style.display = tampil ? '' : 'none';
+    });
+  }
+
+  function getDaftarLangkah() {
+    var jawabanMap = { Q_STATUS: statusKerja };
+    var langkah = [1, 2];
+    if (cekKondisiTampil('Q_STATUS=bekerja|wirausaha', jawabanMap)) langkah.push(3);
+    if (cekKondisiTampil('Q_STATUS=studi', jawabanMap)) langkah.push(4);
+    langkah.push(5, 6);
+    return langkah;
+  }
+
+  function renderStepPills(daftar, idxAktif) {
+    var wrap = document.getElementById('step-pills');
+    var html = '';
+    daftar.forEach(function(stepNo, i) {
+      var cls = i < idxAktif ? 'selesai' : (i === idxAktif ? 'aktif' : '');
+      var badge = i < idxAktif ? '✓' : (i + 1);
+      html += '<div class="step-pill ' + cls + '">'
+        + '<span class="num">' + badge + '</span>'
+        + '<span>' + esc(STEP_META[stepNo].pendek) + '</span>'
+        + '</div>';
+    });
+    wrap.innerHTML = html;
+  }
+
+  function tampilLangkah(no) {
+    langkahAktif = no;
+    var daftar = getDaftarLangkah();
+    var idx = daftar.indexOf(no);
+    if (idx === -1) { idx = 0; no = daftar[0]; langkahAktif = no; }
+
+    document.querySelectorAll('.langkah').forEach(function(el) { el.classList.remove('aktif'); });
+    var el = document.getElementById('langkah-' + no);
+    if (el) el.classList.add('aktif');
+
+    var total = daftar.length;
+    var persen = Math.round(((idx + 1) / total) * 100);
+    var meta = STEP_META[no] || { judul: 'Langkah ' + (idx + 1) };
+
+    document.getElementById('step-heading').textContent = meta.judul;
+    document.getElementById('breadcrumb-step').textContent = 'Langkah ' + (idx + 1) + ': ' + meta.pendek;
+    document.getElementById('progress-label').textContent = 'Langkah ' + (idx + 1) + ' dari ' + total;
+    document.getElementById('progress-pct').textContent = persen + '% Selesai';
+    document.getElementById('progress-fill').style.width = persen + '%';
+    renderStepPills(daftar, idx);
+
+    document.getElementById('btn-kembali').style.display = idx > 0 ? '' : 'none';
+    document.getElementById('btn-lanjut').style.display = idx < total - 1 ? '' : 'none';
+    document.getElementById('btn-kirim').style.display = idx === total - 1 ? '' : 'none';
+
+    if (no === 6) buatReview();
+
+    bersihkanError();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  window.lompatLangkah = tampilLangkah;
+
+  function validasiLangkah(no) {
+    bersihkanError();
+    var valid = true;
+
+    function cek(fieldId, fn) {
+      var el = document.getElementById('form-' + fieldId);
+      var val = el ? el.value : '';
+      var err = fn(val);
+      if (err) { tampilErrorField('form-' + fieldId, err); valid = false; }
+    }
+
+    if (no === 1) {
+      cek('nim', Validasi.nim);
+      cek('nama', Validasi.nama);
+      cek('kode_prodi', Validasi.wajib);
+      cek('tahun_lulus', Validasi.wajib);
+      cek('email', Validasi.email);
+      cek('hp', Validasi.hp);
+
+      // Cek kesesuaian email form dengan email terverifikasi OTP
+      if (sesiResponden && sesiResponden.email) {
+        var emailInput = (document.getElementById('form-email').value || '').toLowerCase().trim();
+        if (emailInput !== sesiResponden.email.toLowerCase().trim()) {
+          tampilErrorField('form-email', 'Email harus sesuai dengan email terverifikasi (' + sesiResponden.email + ').');
+          valid = false;
+        }
+      }
+    } else if (no === 2) {
+      if (!statusKerja) {
+        tampilErrorField('form-status_kerja', 'Pilih salah satu status');
+        valid = false;
+      }
+    } else if (no === 3) {
+      cek('Q_INST', Validasi.wajib);
+      cek('Q_JENIS', Validasi.wajib);
+      cek('Q_BIDANG', Validasi.wajib);
+      cek('Q_POSISI', Validasi.wajib);
+      cek('Q_MULAI_KERJA', function(v) {
+        if (!v || !String(v).trim()) return 'Tahun mulai bekerja/berwirausaha wajib diisi';
+        var s = String(v).trim();
+        var th = parseInt(s, 10);
+        var maxTh = new Date().getFullYear();
+        if (!/^\d{4}$/.test(s) || isNaN(th) || th < 2000 || th > maxTh) {
+          return 'Tahun mulai bekerja harus 4 digit antara 2000 dan ' + maxTh;
+        }
+        return null;
+      });
+      cek('Q_GAJI', Validasi.wajib);
+      if (!document.querySelector('#skala-Q_SESUAI .skala-btn.terpilih')) {
+        tampilErrorField('form-Q_SESUAI', 'Pilih skala kesesuaian');
+        valid = false;
+      }
+    } else if (no === 4) {
+      cek('Q_LANJUT_JENJANG', Validasi.wajib);
+      cek('Q_LANJUT_KAMPUS', Validasi.wajib);
+    } else if (no === 5) {
+      if (!document.querySelector('#skala-Q_KOMP .skala-btn.terpilih')) {
+        tampilErrorField('form-Q_KOMP', 'Pilih skala kompetensi');
+        valid = false;
+      }
+    } else if (no === 6) {
+      if (!document.getElementById('cb-benar').checked) {
+        document.getElementById('cb-benar-error').textContent = 'Anda harus mencentang pernyataan kebenaran data.';
+        document.getElementById('cb-benar-error').classList.add('visible');
+        valid = false;
+      }
+    }
+
+    if (!valid) {
+      var pertama = document.querySelector('.form-control.error, .form-error.visible');
+      if (pertama) pertama.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    return valid;
+  }
+
+  function kumpulkanData() {
+    var emailVal = (document.getElementById('form-email').value || '').trim();
+    if (sesiResponden && sesiResponden.email) {
+      emailVal = sesiResponden.email;
+    }
+    var data = {
+      nim: (document.getElementById('form-nim').value || '').trim(),
+      nama: (document.getElementById('form-nama').value || '').trim(),
+      kode_prodi: document.getElementById('form-kode_prodi').value,
+      tahun_lulus: document.getElementById('form-tahun_lulus').value,
+      email: emailVal,
+      hp: (document.getElementById('form-hp').value || '').trim(),
+      token_sesi: sesiResponden ? sesiResponden.token : '',
+      status_kerja: statusKerja,
+      consent: true,
+      jawaban: {}
+    };
+
+    var fields = ['Q_INST','Q_JENIS','Q_BIDANG','Q_POSISI','Q_MULAI_KERJA','Q_GAJI','Q_LANJUT_JENJANG','Q_LANJUT_KAMPUS','Q_SARAN'];
+    fields.forEach(function(k) {
+      var el = document.getElementById('form-' + k);
+      if (el && el.value) data.jawaban[k] = el.value.trim();
+    });
+
+    data.jawaban['Q_STATUS'] = statusKerja;
+
+    var sesuai = document.querySelector('#skala-Q_SESUAI .skala-btn.terpilih');
+    if (sesuai) data.jawaban['Q_SESUAI'] = sesuai.dataset.value;
+    var komp = document.querySelector('#skala-Q_KOMP .skala-btn.terpilih');
+    if (komp) data.jawaban['Q_KOMP'] = komp.dataset.value;
+
+    return data;
+  }
+
+  function isiForm(data) {
+    if (!data) return;
+    ['nim','nama','kode_prodi','tahun_lulus','email','hp'].forEach(function(k) {
+      var el = document.getElementById('form-' + k);
+      if (el && data[k]) {
+        if (k === 'email' && sesiResponden && sesiResponden.email) {
+          el.value = sesiResponden.email;
+          return;
+        }
+        el.value = data[k];
+      }
+    });
+    if (sesiResponden && sesiResponden.email) {
+      var emailEl = document.getElementById('form-email');
+      if (emailEl) emailEl.value = sesiResponden.email;
+    }
+    if (data.status_kerja) pilihStatus(data.status_kerja);
+    if (data.jawaban) {
+      var j = data.jawaban;
+      ['Q_INST','Q_JENIS','Q_BIDANG','Q_POSISI','Q_MULAI_KERJA','Q_GAJI','Q_LANJUT_JENJANG','Q_LANJUT_KAMPUS','Q_SARAN'].forEach(function(k) {
+        var el = document.getElementById('form-' + k);
+        if (el && j[k]) el.value = j[k];
+      });
+      if (j['Q_SESUAI']) pilihSkala('Q_SESUAI', j['Q_SESUAI']);
+      if (j['Q_KOMP'])   pilihSkala('Q_KOMP', j['Q_KOMP']);
+    }
+  }
+
+  function pilihStatus(val) {
+    statusKerja = val;
+    document.querySelectorAll('#status-grid .kartu-pilihan').forEach(function(el) {
+      var selected = el.dataset.value === val;
+      el.classList.toggle('terpilih', selected);
+      el.setAttribute('aria-checked', selected);
+    });
+    terapkanKondisiPertanyaan();
+  }
+
+  document.querySelectorAll('#status-grid .kartu-pilihan').forEach(function(el) {
+    function handleSelect() {
+      pilihStatus(el.dataset.value);
+      tampilErrorField('form-status_kerja', null);
+      dataBerubah = true;
+    }
+    el.addEventListener('click', handleSelect);
+    el.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelect(); } });
+  });
+
+  function buatSkala(containerId) {
+    var container = document.getElementById('skala-' + containerId);
+    if (!container) return;
+    for (var i = 1; i <= 5; i++) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'skala-btn';
+      btn.textContent = i;
+      btn.dataset.value = i;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', 'false');
+      btn.setAttribute('aria-label', 'Nilai ' + i);
+      btn.addEventListener('click', (function(val) {
+        return function() { pilihSkala(containerId, val); dataBerubah = true; };
+      })(String(i)));
+      container.appendChild(btn);
+    }
+  }
+
+  function pilihSkala(containerId, val) {
+    document.querySelectorAll('#skala-' + containerId + ' .skala-btn').forEach(function(btn) {
+      var selected = btn.dataset.value === String(val);
+      btn.classList.toggle('terpilih', selected);
+      btn.setAttribute('aria-checked', selected);
+    });
+    tampilErrorField('form-' + containerId, null);
+  }
+
+  buatSkala('Q_SESUAI');
+  buatSkala('Q_KOMP');
+
+  function buatReview() {
+    var data = kumpulkanData();
+    var container = document.getElementById('review-container');
+    var html = '';
+
+    function startCard(ikon, judul, stepNo) {
+      html += '<div class="review-card"><div class="review-card-head">'
+        + '<div class="review-card-title"><span class="review-card-icon">' + ikon + '</span><span>' + esc(judul) + '</span></div>'
+        + '<button type="button" class="btn btn-text btn-sm" onclick="lompatLangkah(' + stepNo + ')">✏️ Ubah</button>'
+        + '</div>';
+    }
+    function item(label, val) {
+      html += '<div class="review-item"><span class="review-label">' + esc(label) + '</span><span class="review-value">' + esc(val || '-') + '</span></div>';
+    }
+    function endCard() { html += '</div>'; }
+
+    startCard('👤', 'Identitas Alumni', 1);
+    item('NIM', data.nim);
+    item('Nama Lengkap', data.nama);
+    var prodiEl = document.getElementById('form-kode_prodi');
+    item('Program Studi', prodiEl.options[prodiEl.selectedIndex] ? prodiEl.options[prodiEl.selectedIndex].text : data.kode_prodi);
+    item('Tahun Lulus', data.tahun_lulus);
+    item('Alamat Email', data.email);
+    item('Nomor HP', data.hp);
+    endCard();
+
+    var statusLabel = {bekerja:'Bekerja', wirausaha:'Wirausaha', studi:'Melanjutkan Studi', cari:'Sedang Mencari Kerja', belum:'Belum Memungkinkan Bekerja'};
+    startCard('📌', 'Status Saat Ini', 2);
+    html += '<div class="review-item"><span class="review-label">Status Utama</span><span class="badge badge-mint">' + esc(statusLabel[data.status_kerja] || '-') + '</span></div>';
+    endCard();
+
+    if (cekKondisiTampil('Q_STATUS=bekerja|wirausaha', { Q_STATUS: data.status_kerja })) {
+      startCard('💼', 'Data Pekerjaan', 3);
+      item('Instansi', data.jawaban.Q_INST);
+      item('Kategori Instansi', data.jawaban.Q_JENIS);
+      item('Bidang Pekerjaan', data.jawaban.Q_BIDANG);
+      item('Posisi / Jabatan', data.jawaban.Q_POSISI);
+      item('Tahun Mulai Bekerja', data.jawaban.Q_MULAI_KERJA);
+      item('Rentang Pendapatan', data.jawaban.Q_GAJI);
+      item('Kesesuaian Bidang', data.jawaban.Q_SESUAI ? data.jawaban.Q_SESUAI + ' / 5' : '-');
+      endCard();
+    }
+
+    if (cekKondisiTampil('Q_STATUS=studi', { Q_STATUS: data.status_kerja })) {
+      startCard('📚', 'Pendidikan Lanjutan', 4);
+      item('Jenjang Studi', data.jawaban.Q_LANJUT_JENJANG);
+      item('Nama Kampus', data.jawaban.Q_LANJUT_KAMPUS);
+      endCard();
+    }
+
+    startCard('💬', 'Masukan untuk Fakultas', 5);
+    item('Penilaian Kompetensi', data.jawaban.Q_KOMP ? data.jawaban.Q_KOMP + ' / 5' : '-');
+    item('Saran', data.jawaban.Q_SARAN || '(tidak ada)');
+    endCard();
+
+    container.innerHTML = html;
+  }
+
+  document.getElementById('btn-lanjut').addEventListener('click', function() {
+    if (!validasiLangkah(langkahAktif)) return;
+    var daftar = getDaftarLangkah();
+    var idx = daftar.indexOf(langkahAktif);
+    if (idx < daftar.length - 1) tampilLangkah(daftar[idx + 1]);
+  });
+
+  document.getElementById('btn-kembali').addEventListener('click', function() {
+    var daftar = getDaftarLangkah();
+    var idx = daftar.indexOf(langkahAktif);
+    if (idx > 0) tampilLangkah(daftar[idx - 1]);
+  });
+
+  document.getElementById('btn-draft').addEventListener('click', function() {
+    simpanDraftKeServer();
+  });
+
+  function simpanDraftKeServer() {
+    var data = kumpulkanData();
+    if (!data.nim) {
+      tampilToast('NIM harus diisi untuk menyimpan draft.', 'error');
+      return;
+    }
+    panggilServer('simpanDraft', data, function(res) {
+      draftId = res.id;
+      dataBerubah = false;
+      tampilToast('Draft berhasil disimpan.', 'sukses');
+      simpanDraftLokal(data);
+    }, function(kode, pesan) {
+      simpanDraftLokal(kumpulkanData());
+      if (kode === 'DUPLIKAT') tampilDuplikat(pesan);
+      else tampilToast('Gagal simpan ke server. Draft disimpan lokal. ' + pesan, 'error');
+    });
+  }
+
+  document.addEventListener('input', function() { dataBerubah = true; });
+  autoSaveTimer = setInterval(function() {
+    var nim = document.getElementById('form-nim').value;
+    if (dataBerubah && nim) simpanDraftKeServer();
+  }, 60000);
+
+  document.getElementById('btn-kirim').addEventListener('click', function() {
+    if (!validasiLangkah(6)) return;
+    tampilKonfirmasi('Apakah Anda yakin ingin mengirim jawaban? Data yang sudah dikirim tidak dapat diubah.', function() {
+      kirimJawaban();
+    });
+  });
+
+  function kirimJawaban() {
+    var data = kumpulkanData();
+    data._final = true;
+    tampilLoading(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res.ok) {
+          try { sessionStorage.setItem('ts_last_summary', JSON.stringify({ id: res.data.id, data: data, waktu: new Date().toLocaleString('id-ID') })); } catch(e) {}
+          hapusDraftLokal();
+          clearInterval(autoSaveTimer);
+          navigasiKe('success', { id: res.data.id });
+        } else if (res.kode === 'DUPLIKAT') {
+          tampilDuplikat(res.pesan);
+        } else if (res.kode === 'VALIDASI' && typeof res.pesan === 'object') {
+          tampilErrorServer(res.pesan);
+        } else {
+          tampilToast(res.pesan || 'Gagal mengirim data.', 'error');
+        }
+      })
+      .withFailureHandler(function() {
+        tampilLoading(false);
+        simpanDraftLokal(data);
+        tampilToast('Koneksi gagal. Draft disimpan lokal. Silakan coba lagi.', 'error');
+      })
+      .simpanResponden(data);
+  }
+
+  function tampilDuplikat(pesan) {
+    var el = document.getElementById('duplikat-info');
+    el.innerHTML = '<p class="fw-700 mb-2">⚠️ ' + esc(pesan) + '</p>'
+      + '<a href="' + esc(buatUrl('status')) + '" target="_top" class="btn btn-primary btn-sm">Cek Status Pengisian</a>';
+    el.style.display = 'block';
+    document.getElementById('form-card').style.display = 'none';
+  }
+
+  panggilServer('getMasterProdi', undefined, function(prodi) {
+    var sel = document.getElementById('form-kode_prodi');
+    prodi.forEach(function(p) {
+      var opt = document.createElement('option');
+      opt.value = p.kode;
+      opt.textContent = p.jenjang + ' - ' + p.nama;
+      sel.appendChild(opt);
+    });
+  });
+
+  // Sinkronkan aturan kondisi dari sheet Kuesioner jika tersedia
+  panggilServer('getKuesionerPublik', undefined, function(pertanyaan) {
+    if (!Array.isArray(pertanyaan)) return;
+    pertanyaan.forEach(function(q) {
+      var el = document.querySelector('[data-kode="' + q.kode + '"]');
+      if (el && q.kondisi) {
+        el.setAttribute('data-kondisi', q.kondisi);
+      }
+    });
+    terapkanKondisiPertanyaan();
+  }, function() {});
+
+  var selTahun = document.getElementById('form-tahun_lulus');
+  var tahunNow = new Date().getFullYear();
+  for (var y = tahunNow; y >= 2000; y--) {
+    var opt = document.createElement('option');
+    opt.value = y;
+    opt.textContent = y;
+    selTahun.appendChild(opt);
+  }
+
+  var draftLokal = muatDraftLokal();
+  if (draftLokal && draftLokal.nim) {
+    panggilServer('muatDraft', draftLokal.nim, function(data) {
+      if (data) {
+        isiForm(data);
+        draftId = data.id;
+        document.getElementById('draft-banner').style.display = 'block';
+      } else {
+        isiForm(draftLokal);
+      }
+      draftLoaded = true;
+    }, function() {
+      isiForm(draftLokal);
+      draftLoaded = true;
+    });
+  }
+
+  // Proteksi: Wajib verifikasi OTP email dan menyetujui persetujuan data
+  if (!sesiResponden || !sesiResponden.email) {
+    navigasiKe('consent');
+    return;
+  }
+  try {
+    if (!sessionStorage.getItem('ts_consent')) {
+      navigasiKe('consent');
+      return;
+    }
+  } catch(e) {}
+
+  // Kunci field email otomatis dari email terverifikasi OTP
+  var emailField = document.getElementById('form-email');
+  if (emailField) {
+    emailField.value = sesiResponden.email;
+    emailField.readOnly = true;
+    emailField.style.backgroundColor = 'var(--color-bg)';
+    emailField.style.cursor = 'not-allowed';
+    var badgeEl = document.getElementById('email-lock-badge');
+    var lockInfo = document.getElementById('email-lock-info');
+    var hintEl = document.getElementById('email-hint');
+    if (badgeEl) badgeEl.style.display = 'inline-block';
+    if (lockInfo) lockInfo.style.display = 'block';
+    if (hintEl) hintEl.style.display = 'none';
+  }
+
+  document.getElementById('form-nim').addEventListener('blur', function() {
+    var nim = this.value.trim();
+    if (!nim || !/^\d{11}$/.test(nim) || draftLoaded) return;
+    panggilServer('muatDraft', nim, function(data) {
+      if (data) {
+        isiForm(data);
+        draftId = data.id;
+        document.getElementById('draft-banner').style.display = 'block';
+        draftLoaded = true;
+      }
+    }, function(kode, pesan) {
+      if (kode === 'DUPLIKAT') tampilDuplikat(pesan);
+    });
+  });
+
+  tampilLangkah(1);
+})();
+</script>
+</body>
+</html>

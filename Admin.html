@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Admin - Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+  <style>
+    .grafik-wrap { background: var(--color-surface); border-radius: var(--radius-sm); border: 1px solid var(--color-border); padding: var(--sp-3); min-height: 240px; position: relative; }
+    .grafik-judul { font-weight: 600; font-size: var(--font-size-sm); color: var(--color-text-muted); margin-bottom: var(--sp-3); }
+    .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+    @media (max-width: 767px) { .charts-grid { grid-template-columns: 1fr; } }
+    .aktivitas-item { display: flex; justify-content: space-between; align-items: center; padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-sm); }
+    .aktivitas-item:last-child { border-bottom: none; }
+    /* SVG fallback bars */
+    .bar-chart { width: 100%; height: 160px; }
+  </style>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;">
+  <div class="spinner"></div><span>Memuat dashboard...</span>
+</div>
+<div id="toast-container"></div>
+
+<div class="admin-layout">
+  <!-- Sidebar -->
+  <aside id="sidebar" class="sidebar" aria-label="Menu admin">
+    <?!= include('AdminScript'); ?>
+    <script>document.getElementById('sidebar').innerHTML = getSidebarHTML();</script>
+  </aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <!-- Main -->
+  <div class="admin-main">
+    <div class="topbar">
+      <div class="flex items-center gap-2">
+        <button id="hamburger-btn" class="hamburger-btn" aria-label="Buka menu" aria-expanded="false">☰</button>
+        <span class="topbar-judul">Dashboard</span>
+      </div>
+      <div id="topbar-user" class="topbar-user"></div>
+    </div>
+
+    <div class="admin-content">
+      <!-- Kartu Statistik -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-label">Total Alumni</div><div id="stat-total" class="stat-value">-</div><div class="stat-sub">Terdaftar</div></div>
+        <div class="stat-card"><div class="stat-label">Sudah Mengisi</div><div id="stat-selesai" class="stat-value" style="color:var(--color-success)">-</div><div class="stat-sub">Selesai</div></div>
+        <div class="stat-card"><div class="stat-label">Draft</div><div id="stat-draft" class="stat-value" style="color:var(--color-warning)">-</div><div class="stat-sub">Belum selesai</div></div>
+        <div class="stat-card"><div class="stat-label">Partisipasi</div><div id="stat-persen" class="stat-value" style="color:var(--color-accent)">-</div><div class="stat-sub">Persen selesai</div></div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <!-- Grafik pengisian 30 hari -->
+        <div class="grafik-wrap">
+          <div class="grafik-judul">Pengisian 30 Hari Terakhir</div>
+          <div id="chart-hari-wrap">
+            <canvas id="chart-hari" height="160"></canvas>
+            <svg id="chart-hari-svg" class="bar-chart" style="display:none;" aria-label="Grafik pengisian harian"></svg>
+          </div>
+        </div>
+        <!-- Grafik donat status kerja -->
+        <div class="grafik-wrap">
+          <div class="grafik-judul">Status Kerja Alumni</div>
+          <div id="chart-status-wrap">
+            <canvas id="chart-status" height="160"></canvas>
+            <svg id="chart-status-svg" class="bar-chart" style="display:none;" aria-label="Grafik status kerja"></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aktivitas Terbaru -->
+      <div class="card">
+        <h2 class="mb-3">Aktivitas Terbaru</h2>
+        <div id="aktivitas-list">
+          <div class="text-muted text-sm text-center" style="padding: var(--sp-3);">Memuat...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<?!= include('Script'); ?>
+<script>
+(function() {
+  initAdmin('admin', function() {
+    initHamburger();
+    muatDashboard();
+  });
+
+  function muatDashboard() {
+    panggilServer('getStatistikDashboard', undefined, function(data) {
+      // Kartu statistik
+      document.getElementById('stat-total').textContent = data.total;
+      document.getElementById('stat-selesai').textContent = data.selesai;
+      document.getElementById('stat-draft').textContent = data.draft;
+      document.getElementById('stat-persen').textContent = data.partisipasi + '%';
+
+      // Aktivitas
+      var html = '';
+      if (data.aktivitas && data.aktivitas.length > 0) {
+        data.aktivitas.forEach(function(a) {
+          html += '<div class="aktivitas-item">'
+            + '<div><strong>' + esc(a.nama) + '</strong> <span class="text-muted">— ' + esc(a.prodi) + '</span></div>'
+            + '<span class="text-muted">' + esc(a.waktu) + '</span>'
+            + '</div>';
+        });
+      } else {
+        html = '<div class="empty-state text-muted text-sm">Belum ada aktivitas</div>';
+      }
+      document.getElementById('aktivitas-list').innerHTML = html;
+
+      // Grafik
+      buatGrafikHari(data.perHari || []);
+      buatGrafikStatus(data.statusKerja || {});
+    });
+  }
+
+  // ── Grafik Hari (Chart.js / SVG fallback) ────────────────
+  function buatGrafikHari(perHari) {
+    if (!perHari.length) return;
+    // Coba Chart.js
+    if (typeof Chart !== 'undefined') {
+      var ctx = document.getElementById('chart-hari').getContext('2d');
+      new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: perHari.map(function(d) { return d.tanggal.slice(5); }), // MM-DD
+          datasets: [{
+            label: 'Pengisian',
+            data: perHari.map(function(d) { return d.jumlah; }),
+            fill: true,
+            borderColor: '#1B5E4B',
+            backgroundColor: 'rgba(27,94,75,.1)',
+            tension: .4,
+            pointRadius: 3
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+          responsive: true, maintainAspectRatio: false
+        }
+      });
+    } else {
+      // SVG fallback — bar chart sederhana
+      buatSvgBar('chart-hari-svg', perHari.map(function(d) {
+        return { label: d.tanggal.slice(8), val: d.jumlah };
+      }));
+      document.getElementById('chart-hari').style.display = 'none';
+      document.getElementById('chart-hari-svg').style.display = 'block';
+    }
+  }
+
+  function buatGrafikStatus(sk) {
+    var labels = ['Bekerja','Wirausaha','Studi','Mencari Kerja','Belum'];
+    var vals = [sk.bekerja||0, sk.wirausaha||0, sk.studi||0, sk.cari||0, sk.belum||0];
+    var warna = ['#1B5E4B','#C9A227','#2563EB','#D97706','#6B7280'];
+
+    if (typeof Chart !== 'undefined') {
+      var ctx = document.getElementById('chart-status').getContext('2d');
+      new Chart(ctx, {
+        type: 'doughnut',
+        data: { labels: labels, datasets: [{ data: vals, backgroundColor: warna, borderWidth: 2 }] },
+        options: { plugins: { legend: { position: 'bottom' } }, responsive: true, maintainAspectRatio: false }
+      });
+    } else {
+      var items = labels.map(function(l, i) { return { label: l, val: vals[i] }; });
+      buatSvgBar('chart-status-svg', items);
+      document.getElementById('chart-status').style.display = 'none';
+      document.getElementById('chart-status-svg').style.display = 'block';
+    }
+  }
+
+  // SVG bar fallback sederhana
+  function buatSvgBar(id, items) {
+    var svg = document.getElementById(id);
+    if (!svg) return;
+    var total = items.reduce(function(s, d) { return s + d.val; }, 0) || 1;
+    var W = 400, H = 160, pad = 8, barH = 20, gap = 6;
+    var html = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '">';
+    items.forEach(function(d, i) {
+      var y = pad + i * (barH + gap);
+      var w = Math.round((d.val / total) * (W - 100));
+      html += '<rect x="80" y="' + y + '" width="' + w + '" height="' + barH + '" fill="#1B5E4B" rx="4"/>';
+      html += '<text x="76" y="' + (y + barH - 5) + '" text-anchor="end" font-size="11" fill="#6B7280">' + (d.label.length > 10 ? d.label.slice(0,10)+'…' : d.label) + '</text>';
+      html += '<text x="' + (82 + w) + '" y="' + (y + barH - 5) + '" font-size="11" fill="#1B5E4B" font-weight="bold">' + d.val + '</text>';
+    });
+    html += '</svg>';
+    svg.outerHTML = html;
+  }
+})();
+</script>
+<!-- Chart.js CDN — sediakan fallback SVG jika gagal dimuat -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
+        integrity="sha512-ZwR1/gSZM3ai6vCdI+LVF1zSq/5HznD3oD+sCoJrzXJ+yKwtkiQMWhiAgYb5+9CLnz8vN9+bZ8F5QrjL+4oiA=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"
+        onerror="console.warn('Chart.js gagal dimuat, menggunakan SVG fallback');"></script>
+</body>
+</html>

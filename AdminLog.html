@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log Aktivitas - Admin Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;"><div class="spinner"></div><span>Memuat...</span></div>
+<div id="toast-container"></div>
+
+<div class="admin-layout">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="admin-main">
+    <div class="topbar">
+      <div class="flex items-center gap-2">
+        <button id="hamburger-btn" class="hamburger-btn" aria-label="Buka menu" aria-expanded="false">☰</button>
+        <span class="topbar-judul">Log Aktivitas</span>
+      </div>
+      <div id="topbar-user" class="topbar-user"></div>
+    </div>
+    <div class="admin-content">
+      <!-- Filter -->
+      <div class="card mb-4">
+        <div style="display:flex; gap:var(--sp-2); flex-wrap:wrap; align-items:flex-end;">
+          <div class="form-group mb-0"><label class="form-label text-sm" for="f-dari">Dari</label><input type="date" id="f-dari" class="form-control"></div>
+          <div class="form-group mb-0"><label class="form-label text-sm" for="f-sampai">Sampai</label><input type="date" id="f-sampai" class="form-control"></div>
+          <div class="form-group mb-0" style="min-width:160px;"><label class="form-label text-sm" for="f-email">Email</label><input id="f-email" class="form-control" placeholder="Filter email"></div>
+          <button class="btn btn-primary btn-sm" onclick="terapkanFilter()">🔍 Filter</button>
+          <button class="btn btn-secondary btn-sm" onclick="resetFilter()">Reset</button>
+        </div>
+      </div>
+
+      <div class="flex justify-between items-center mb-3">
+        <span id="info-total" class="text-sm text-muted">Memuat...</span>
+      </div>
+
+      <div class="tabel-wrap">
+        <table class="tabel-data tabel-responsif">
+          <thead><tr><th>Waktu</th><th>Email</th><th>Aksi</th><th>Detail</th></tr></thead>
+          <tbody id="tbody-log"></tbody>
+        </table>
+      </div>
+      <div id="paginasi-wrap" class="paginasi" style="justify-content:flex-end;"></div>
+    </div>
+  </div>
+</div>
+
+<?!= include('Script'); ?>
+<?!= include('AdminScript'); ?>
+<script>
+(function() {
+  var STATE = { halaman: 1, dari: '', sampai: '', email: '' };
+
+  document.getElementById('sidebar').innerHTML = getSidebarHTML();
+  initAdmin('super_admin', function() { initHamburger(); muatData(); });
+
+  function muatData() {
+    var filter = { dari: STATE.dari, sampai: STATE.sampai, email: STATE.email, halaman: STATE.halaman };
+    panggilServer('getLog', filter, function(res) {
+      document.getElementById('info-total').textContent = res.total + ' entri log';
+      var html = '';
+      if (!res.data.length) {
+        html = '<tr><td colspan="4"><div class="empty-state"><div class="empty-state-ikon">📝</div><div class="empty-state-judul">Belum ada log</div></div></td></tr>';
+      } else {
+        res.data.forEach(function(r) {
+          html += '<tr>'
+            + '<td data-label="Waktu">' + esc(r.waktu) + '</td>'
+            + '<td data-label="Email">' + esc(r.email) + '</td>'
+            + '<td data-label="Aksi"><span class="badge badge-info">' + esc(r.aksi) + '</span></td>'
+            + '<td data-label="Detail">' + esc(r.detail) + '</td>'
+            + '</tr>';
+        });
+      }
+      document.getElementById('tbody-log').innerHTML = html;
+
+      buatPaginasi('paginasi-wrap', res.halaman, res.totalHalaman, function(h) {
+        STATE.halaman = h; muatData();
+      });
+    });
+  }
+
+  window.terapkanFilter = function() {
+    STATE.dari   = document.getElementById('f-dari').value;
+    STATE.sampai = document.getElementById('f-sampai').value;
+    STATE.email  = document.getElementById('f-email').value.trim();
+    STATE.halaman = 1;
+    muatData();
+  };
+  window.resetFilter = function() {
+    document.getElementById('f-dari').value = '';
+    document.getElementById('f-sampai').value = '';
+    document.getElementById('f-email').value = '';
+    STATE.dari = STATE.sampai = STATE.email = '';
+    STATE.halaman = 1;
+    muatData();
+  };
+})();
+</script>
+</body>
+</html>

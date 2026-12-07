@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login Admin - Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+  <style>
+    .login-wrap {
+      min-height: 80vh; display: flex; align-items: center; justify-content: center;
+      padding: var(--sp-4);
+    }
+    .login-card { max-width: 420px; width: 100%; text-align: left; }
+    .login-logo { font-size: 44px; text-align: center; margin-bottom: var(--sp-2); }
+  </style>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;">
+  <div class="spinner"></div><span>Memproses...</span>
+</div>
+<div id="toast-container"></div>
+
+<div class="login-wrap">
+  <div class="card login-card">
+    <div class="login-logo"><span class="site-logo-img site-logo-img--xl" role="img" aria-label="Logo Universitas Islam Madura"></span></div>
+    <h1 class="mb-1 text-center" style="font-size:22px;">Login Panel Admin</h1>
+    <p class="text-muted text-center mb-4 text-sm">Tracer Study Fakultas Teknik UIM</p>
+
+    <!-- Form Langkah 1: Input Email -->
+    <div id="adm-step-email">
+      <div class="form-group">
+        <label class="form-label" for="adm-email">Email Admin Terdaftar <span class="required">*</span></label>
+        <input type="email" id="adm-email" class="form-control" placeholder="admin@gmail.com" required>
+        <span id="adm-email-error" class="form-error" role="alert" aria-live="polite"></span>
+        <div class="form-hint">Email harus sudah terdaftar aktif di sheet Admin</div>
+      </div>
+      <button id="btn-adm-kirim-otp" class="btn btn-primary btn--full mt-2">
+        ✉️ Kirim Kode OTP ke Email
+      </button>
+    </div>
+
+    <!-- Form Langkah 2: Input OTP -->
+    <div id="adm-step-otp" style="display:none;">
+      <div class="form-group">
+        <label class="form-label" for="adm-kode">Kode Verifikasi (OTP) <span class="required">*</span></label>
+        <input type="text" id="adm-kode" class="form-control" maxlength="6" placeholder="123456" inputmode="numeric" style="letter-spacing:4px;font-weight:700;font-size:18px;text-align:center;" required>
+        <span id="adm-kode-error" class="form-error" role="alert" aria-live="polite"></span>
+        <div class="form-hint">Masukkan 6 digit kode yang dikirim ke <strong id="adm-sent-email"></strong></div>
+      </div>
+      <button id="btn-adm-masuk" class="btn btn-primary btn--full mt-2">
+        🔑 Masuk ke Panel Admin
+      </button>
+      <div class="flex justify-between items-center mt-3">
+        <button id="btn-adm-ganti-email" class="btn btn-text btn-sm" style="padding:0;font-size:12px;">← Ganti email</button>
+        <button id="btn-adm-resend" class="btn btn-text btn-sm" style="padding:0;font-size:12px;">Kirim ulang OTP</button>
+      </div>
+    </div>
+
+    <div style="border-top: 1px solid var(--color-border); margin-top: var(--sp-4); padding-top: var(--sp-3); text-align: center;">
+      <a href="?page=index" class="text-sm text-muted">← Kembali ke Beranda Publik</a>
+    </div>
+  </div>
+</div>
+
+<?!= include('Script'); ?>
+<script>
+(function() {
+  var stepEmail = document.getElementById('adm-step-email');
+  var stepOtp   = document.getElementById('adm-step-otp');
+
+  var emailInput = document.getElementById('adm-email');
+  var emailErr   = document.getElementById('adm-email-error');
+  var btnKirim   = document.getElementById('btn-adm-kirim-otp');
+
+  var kodeInput  = document.getElementById('adm-kode');
+  var kodeErr    = document.getElementById('adm-kode-error');
+  var btnMasuk   = document.getElementById('btn-adm-masuk');
+  var sentEmail  = document.getElementById('adm-sent-email');
+  var btnGanti   = document.getElementById('btn-adm-ganti-email');
+  var btnResend  = document.getElementById('btn-adm-resend');
+
+  var emailAktif = '';
+
+  // Auto-cek jika sesi admin sudah aktif
+  var sesi = ambilSesiAdmin();
+  if (sesi && sesi.token) {
+    tampilLoading(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          navigasiKe('admin');
+        } else {
+          hapusSesiAdmin();
+        }
+      })
+      .withFailureHandler(function() {
+        tampilLoading(false);
+        hapusSesiAdmin();
+      })
+      .cekAksesAdmin(sesi.token, 'pengamat');
+  }
+
+  btnKirim.addEventListener('click', function() {
+    var em = (emailInput.value || '').trim().toLowerCase();
+    if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+      emailErr.textContent = 'Masukkan alamat email yang valid.';
+      emailErr.classList.add('visible');
+      return;
+    }
+    emailErr.textContent = '';
+    emailErr.classList.remove('visible');
+    tampilLoading(true);
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          emailAktif = em;
+          sentEmail.textContent = em;
+          stepEmail.style.display = 'none';
+          stepOtp.style.display = 'block';
+          tampilToast('Kode OTP berhasil dikirim.', 'sukses');
+          kodeInput.focus();
+        } else {
+          emailErr.textContent = (res && res.pesan) ? res.pesan : 'Gagal mengirim OTP.';
+          emailErr.classList.add('visible');
+        }
+      })
+      .withFailureHandler(function(err) {
+        tampilLoading(false);
+        emailErr.textContent = (err && err.message) ? err.message : 'Koneksi gagal.';
+        emailErr.classList.add('visible');
+      })
+      .kirimOtpAdmin(em);
+  });
+
+  btnResend.addEventListener('click', function() {
+    if (!emailAktif) return;
+    tampilLoading(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          tampilToast('Kode OTP baru telah dikirim.', 'sukses');
+        } else {
+          tampilToast((res && res.pesan) ? res.pesan : 'Gagal kirim ulang OTP.', 'error');
+        }
+      })
+      .withFailureHandler(function() {
+        tampilLoading(false);
+        tampilToast('Koneksi gagal.', 'error');
+      })
+      .kirimOtpAdmin(emailAktif);
+  });
+
+  btnGanti.addEventListener('click', function() {
+    stepOtp.style.display = 'none';
+    stepEmail.style.display = 'block';
+    kodeInput.value = '';
+    kodeErr.textContent = '';
+    kodeErr.classList.remove('visible');
+  });
+
+  btnMasuk.addEventListener('click', function() {
+    var kd = (kodeInput.value || '').trim();
+    if (!kd || kd.length !== 6) {
+      kodeErr.textContent = 'Masukkan 6 digit kode OTP.';
+      kodeErr.classList.add('visible');
+      return;
+    }
+    kodeErr.textContent = '';
+    kodeErr.classList.remove('visible');
+    tampilLoading(true);
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          simpanSesiAdmin(res.data.token, res.data.user);
+          navigasiKe('admin');
+        } else {
+          kodeErr.textContent = (res && res.pesan) ? res.pesan : 'Kode OTP salah atau kadaluarsa.';
+          kodeErr.classList.add('visible');
+        }
+      })
+      .withFailureHandler(function(err) {
+        tampilLoading(false);
+        kodeErr.textContent = (err && err.message) ? err.message : 'Gagal memverifikasi OTP.';
+        kodeErr.classList.add('visible');
+      })
+      .verifikasiOtpAdmin(emailAktif, kd);
+  });
+})();
+</script>
+</body>
+</html>

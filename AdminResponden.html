@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Responden - Admin Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;"><div class="spinner"></div><span>Memuat...</span></div>
+<div id="toast-container"></div>
+<div id="modal-konfirmasi" class="modal-backdrop" role="dialog" aria-labelledby="modal-konfirmasi-judul" aria-modal="true">
+  <div class="modal">
+    <h3 id="modal-konfirmasi-judul" class="modal-judul">Konfirmasi Hapus</h3>
+    <p id="modal-konfirmasi-pesan"></p>
+    <div class="modal-aksi">
+      <button id="modal-btn-tidak" class="btn btn-secondary">Batal</button>
+      <button id="modal-btn-ya" class="btn btn-danger">Ya, Hapus</button>
+    </div>
+  </div>
+</div>
+
+<div class="admin-layout">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="admin-main">
+    <div class="topbar">
+      <div class="flex items-center gap-2">
+        <button id="hamburger-btn" class="hamburger-btn" aria-label="Buka menu" aria-expanded="false">☰</button>
+        <span class="topbar-judul">Data Responden</span>
+      </div>
+      <div id="topbar-user" class="topbar-user"></div>
+    </div>
+    <div class="admin-content">
+      <!-- Toolbar -->
+      <div class="card mb-4">
+        <div style="display:flex; gap: var(--sp-2); flex-wrap:wrap; align-items:flex-end;">
+          <div class="form-group mb-0" style="flex:1; min-width:160px;">
+            <label class="form-label text-sm" for="filter-cari">Cari NIM atau Nama</label>
+            <input type="search" id="filter-cari" class="form-control" placeholder="Cari...">
+          </div>
+          <div class="form-group mb-0" style="min-width:140px;">
+            <label class="form-label text-sm" for="filter-prodi">Prodi</label>
+            <select id="filter-prodi" class="form-control"><option value="">Semua Prodi</option></select>
+          </div>
+          <div class="form-group mb-0" style="min-width:120px;">
+            <label class="form-label text-sm" for="filter-tahun">Tahun</label>
+            <select id="filter-tahun" class="form-control"><option value="">Semua Tahun</option></select>
+          </div>
+          <div class="form-group mb-0" style="min-width:140px;">
+            <label class="form-label text-sm" for="filter-status">Status</label>
+            <select id="filter-status" class="form-control">
+              <option value="">Semua Status</option>
+              <option value="selesai">Selesai</option>
+              <option value="draft">Draft</option>
+            </select>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="terapkanFilter()">🔍 Filter</button>
+          <button class="btn btn-secondary btn-sm" onclick="resetFilter()">Reset</button>
+        </div>
+      </div>
+
+      <!-- Info total + ekspor -->
+      <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+        <span id="info-total" class="text-sm text-muted">Memuat data...</span>
+        <button class="btn btn-secondary btn-sm" onclick="eksporCSV()">📥 Ekspor CSV</button>
+      </div>
+
+      <!-- Tabel -->
+      <div class="tabel-wrap">
+        <table class="tabel-data tabel-responsif" id="tabel-responden">
+          <thead>
+            <tr>
+              <th>NIM</th><th>Nama</th><th>Prodi</th><th>Tahun</th><th>Status Kerja</th><th>Status Isi</th><th>Terakhir Diubah</th><th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-responden"></tbody>
+        </table>
+      </div>
+      <div id="paginasi-wrap" class="paginasi" style="justify-content:flex-end;"></div>
+    </div>
+  </div>
+</div>
+
+<?!= include('Script'); ?>
+<?!= include('AdminScript'); ?>
+<script>
+(function() {
+  var STATE = { halaman: 1, cari: '', prodi: '', tahun: '', status: '', cache: null };
+  var STATUS_KERJA_LABEL = {bekerja:'Bekerja',wirausaha:'Wirausaha',studi:'Studi',cari:'Mencari Kerja',belum:'Belum Bekerja'};
+  var STATUS_BADGE = {selesai:'badge-success',draft:'badge-warning'};
+
+  document.getElementById('sidebar').innerHTML = getSidebarHTML();
+  initAdmin('admin', function() {
+    initHamburger();
+    muatFilter();
+    muatData();
+  });
+
+  function muatFilter() {
+    // Prodi
+    panggilServer('getMasterProdi', undefined, function(prodi) {
+      var sel = document.getElementById('filter-prodi');
+      prodi.forEach(function(p) {
+        var opt = document.createElement('option');
+        opt.value = p.kode; opt.textContent = p.nama;
+        sel.appendChild(opt);
+      });
+    });
+    // Tahun
+    var selT = document.getElementById('filter-tahun');
+    for (var y = new Date().getFullYear(); y >= 2000; y--) {
+      var opt = document.createElement('option');
+      opt.value = y; opt.textContent = y;
+      selT.appendChild(opt);
+    }
+  }
+
+  function muatData() {
+    var filter = { cari: STATE.cari, prodi: STATE.prodi, tahun: STATE.tahun, status: STATE.status, halaman: STATE.halaman };
+    panggilServer('getResponden', filter, function(res) {
+      STATE.cache = res;
+      var total = res.total;
+      document.getElementById('info-total').textContent = 'Menampilkan ' + res.data.length + ' dari ' + total + ' data';
+
+      var tbody = document.getElementById('tbody-responden');
+      if (!res.data.length) {
+        tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-ikon">📭</div><div class="empty-state-judul">Belum ada data responden</div><p class="text-muted text-sm">Belum ada alumni yang mengisi atau filter tidak menemukan hasil.</p></div></td></tr>';
+        document.getElementById('paginasi-wrap').innerHTML = '';
+        return;
+      }
+
+      var html = '';
+      res.data.forEach(function(r) {
+        var statusBadge = STATUS_BADGE[r.status] || 'badge-muted';
+        html += '<tr>'
+          + '<td data-label="NIM">' + esc(r.nim) + '</td>'
+          + '<td data-label="Nama">' + esc(r.nama) + '</td>'
+          + '<td data-label="Prodi">' + esc(r.kode_prodi) + '</td>'
+          + '<td data-label="Tahun">' + esc(r.tahun_lulus) + '</td>'
+          + '<td data-label="Status Kerja"><span class="badge badge-info">' + esc(STATUS_KERJA_LABEL[r.status_kerja] || r.status_kerja) + '</span></td>'
+          + '<td data-label="Status Isi"><span class="badge ' + statusBadge + '">' + esc(r.status) + '</span></td>'
+          + '<td data-label="Terakhir Diubah">' + esc(r.diubah) + '</td>'
+          + '<td data-label="Aksi">'
+          +   '<a href="' + esc(buatUrl('detail', { id: r.id })) + '" target="_top" class="btn btn-secondary btn-sm mr-1">Detail</a>'
+          +   '<button type="button" class="btn btn-danger btn-sm" data-id="' + esc(r.id) + '" data-nama="' + esc(r.nama) + '" onclick="konfirmasiHapus(this.dataset.id, this.dataset.nama)">Hapus</button>'
+          + '</td>'
+          + '</tr>';
+      });
+      tbody.innerHTML = html;
+
+      // Paginasi
+      buatPaginasi('paginasi-wrap', res.halaman, res.totalHalaman, function(h) {
+        STATE.halaman = h;
+        muatData();
+      });
+    });
+  }
+
+  window.terapkanFilter = function() {
+    STATE.cari   = document.getElementById('filter-cari').value.trim();
+    STATE.prodi  = document.getElementById('filter-prodi').value;
+    STATE.tahun  = document.getElementById('filter-tahun').value;
+    STATE.status = document.getElementById('filter-status').value;
+    STATE.halaman = 1;
+    muatData();
+  };
+  window.resetFilter = function() {
+    ['filter-cari','filter-prodi','filter-tahun','filter-status'].forEach(function(id) {
+      document.getElementById(id).value = '';
+    });
+    STATE.cari = STATE.prodi = STATE.tahun = STATE.status = '';
+    STATE.halaman = 1;
+    muatData();
+  };
+
+  window.konfirmasiHapus = function(id, nama) {
+    tampilKonfirmasi('Hapus data responden "' + nama + '"? Tindakan ini tidak dapat dibatalkan dan semua jawaban akan ikut terhapus.', function() {
+      panggilServer('hapusResponden', id, function() {
+        tampilToast('Data responden berhasil dihapus.', 'sukses');
+        muatData();
+      });
+    });
+  };
+
+  window.eksporCSV = function() {
+    if (!STATE.cache || !STATE.cache.data.length) { tampilToast('Tidak ada data untuk diekspor.', 'error'); return; }
+    var rows = [['NIM','Nama','Prodi','Tahun Lulus','Status Kerja','Status Isi','Terakhir Diubah']];
+    STATE.cache.data.forEach(function(r) {
+      rows.push([r.nim, r.nama, r.kode_prodi, r.tahun_lulus, r.status_kerja, r.status, r.diubah]);
+    });
+    var csv = rows.map(function(r) { return r.map(function(c) { return '"' + String(c).replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
+    var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'responden_' + new Date().toISOString().slice(0,10) + '.csv';
+    a.click();
+  };
+
+  // Enter untuk filter
+  document.getElementById('filter-cari').addEventListener('keydown', function(e) { if (e.key === 'Enter') terapkanFilter(); });
+})();
+</script>
+</body>
+</html>

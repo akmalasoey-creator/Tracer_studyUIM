@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kelola Kuesioner - Admin Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+  <style>
+    .pertanyaan-item {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      padding: var(--sp-3); border-bottom: 1px solid var(--color-border); gap: var(--sp-3);
+      flex-wrap: wrap;
+    }
+    .pertanyaan-item:last-child { border-bottom: none; }
+    .q-info { flex: 1; min-width: 200px; }
+    .q-kode { font-weight: 700; color: var(--color-primary); font-size: var(--font-size-sm); }
+    .q-teks { margin-top: 2px; }
+    .q-meta { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-1); }
+    .q-aksi { display: flex; gap: var(--sp-1); align-items: center; flex-shrink: 0; }
+    /* Modal Form */
+    .modal-form .form-group { margin-bottom: var(--sp-3); }
+  </style>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;"><div class="spinner"></div><span>Memuat...</span></div>
+<div id="toast-container"></div>
+
+<!-- Modal Edit -->
+<div id="modal-edit" class="modal-backdrop" role="dialog" aria-labelledby="modal-edit-judul" aria-modal="true">
+  <div class="modal modal-form" style="max-width:560px;">
+    <h3 id="modal-edit-judul" class="modal-judul">Tambah/Edit Pertanyaan</h3>
+    <div class="form-group"><label class="form-label" for="q-kode">Kode <span class="required">*</span></label><input id="q-kode" class="form-control" placeholder="Q_CONTOH"></div>
+    <div class="form-group"><label class="form-label" for="q-kategori">Kategori <span class="required">*</span></label>
+      <select id="q-kategori" class="form-control"><option value="identitas">Identitas</option><option value="status">Status</option><option value="pekerjaan">Pekerjaan</option><option value="lanjut">Pendidikan Lanjutan</option><option value="masukan">Masukan</option></select>
+    </div>
+    <div class="form-group"><label class="form-label" for="q-teks">Teks Pertanyaan <span class="required">*</span></label><input id="q-teks" class="form-control"></div>
+    <div class="form-group"><label class="form-label" for="q-tipe">Tipe <span class="required">*</span></label>
+      <select id="q-tipe" class="form-control"><option value="teks">Teks</option><option value="pilihan_tunggal">Pilihan Tunggal</option><option value="pilihan_ganda">Pilihan Ganda</option><option value="angka">Angka</option><option value="skala">Skala</option></select>
+    </div>
+    <div class="form-group"><label class="form-label" for="q-opsi">Opsi (pisah dengan |)</label><input id="q-opsi" class="form-control" placeholder="opsi1|opsi2|opsi3"></div>
+    <div class="form-group"><label class="form-label" for="q-kondisi">Kondisi Tampil</label><input id="q-kondisi" class="form-control" placeholder="Q_STATUS=bekerja"></div>
+    <div class="form-group"><label class="form-label" for="q-urutan">Urutan</label><input id="q-urutan" class="form-control" type="number" value="0"></div>
+    <div class="flex gap-3 mb-3"><label class="check-group"><input type="checkbox" id="q-wajib"> Wajib</label><label class="check-group"><input type="checkbox" id="q-aktif" checked> Aktif</label></div>
+    <div class="modal-aksi">
+      <button class="btn btn-secondary" onclick="tutupModal()">Batal</button>
+      <button class="btn btn-primary" onclick="simpan()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div class="admin-layout">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="admin-main">
+    <div class="topbar">
+      <div class="flex items-center gap-2">
+        <button id="hamburger-btn" class="hamburger-btn" aria-label="Buka menu" aria-expanded="false">☰</button>
+        <span class="topbar-judul">Kelola Kuesioner</span>
+      </div>
+      <div id="topbar-user" class="topbar-user"></div>
+    </div>
+    <div class="admin-content">
+      <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
+        <span id="info-total" class="text-sm text-muted"></span>
+        <button class="btn btn-primary btn-sm" onclick="bukaModal()">+ Tambah Pertanyaan</button>
+      </div>
+      <div id="daftar-pertanyaan" class="card"></div>
+    </div>
+  </div>
+</div>
+
+<?!= include('Script'); ?>
+<?!= include('AdminScript'); ?>
+<script>
+(function() {
+  var daftarQ = [];
+  var editMode = false;
+
+  document.getElementById('sidebar').innerHTML = getSidebarHTML();
+  initAdmin('admin', function() { initHamburger(); muat(); });
+
+  function muat() {
+    panggilServer('getKuesioner', undefined, function(data) {
+      daftarQ = data;
+      document.getElementById('info-total').textContent = data.length + ' pertanyaan';
+      render();
+    });
+  }
+
+  function render() {
+    var container = document.getElementById('daftar-pertanyaan');
+    if (!daftarQ.length) { container.innerHTML = '<div class="empty-state"><div class="empty-state-ikon">📋</div><div class="empty-state-judul">Belum ada pertanyaan</div></div>'; return; }
+
+    // Grup berdasarkan kategori
+    var grup = {};
+    daftarQ.forEach(function(q) {
+      if (!grup[q.kategori]) grup[q.kategori] = [];
+      grup[q.kategori].push(q);
+    });
+
+    var html = '';
+    var KATEGORI_LABEL = {identitas:'Identitas',status:'Status',pekerjaan:'Pekerjaan',lanjut:'Pendidikan Lanjutan',masukan:'Masukan'};
+    for (var kat in grup) {
+      html += '<div class="accordion-item">'
+        + '<button class="accordion-trigger aktif" onclick="toggleAccordion(this)" aria-expanded="true">'
+        + (KATEGORI_LABEL[kat]||kat) + ' (' + grup[kat].length + ')'
+        + '<span class="arrow">▼</span></button>'
+        + '<div class="accordion-body aktif">';
+
+      grup[kat].forEach(function(q) {
+        html += '<div class="pertanyaan-item">'
+          + '<div class="q-info">'
+          + '  <div class="q-kode">' + esc(q.kode) + '</div>'
+          + '  <div class="q-teks">' + esc(q.teks) + '</div>'
+          + '  <div class="q-meta">'
+          + '    <span class="badge badge-muted">' + esc(q.tipe) + '</span>'
+          + '    <span class="badge ' + (q.wajib?'badge-error':'badge-muted') + '">' + (q.wajib?'Wajib':'Opsional') + '</span>'
+          + '    <span class="badge ' + (q.aktif?'badge-success':'badge-warning') + '">' + (q.aktif?'Aktif':'Nonaktif') + '</span>'
+          + (q.kondisi ? '    <span class="badge badge-info">Kondisi: ' + esc(q.kondisi) + '</span>' : '')
+          + '  </div>'
+          + '</div>'
+          + '<div class="q-aksi">'
+          + '  <button type="button" class="btn btn-secondary btn-sm" data-kode="' + esc(q.kode) + '" onclick="editQ(this.dataset.kode)">✏️</button>'
+          + '</div></div>';
+      });
+      html += '</div></div>';
+    }
+    container.innerHTML = html;
+  }
+
+  window.bukaModal = function(q) {
+    editMode = !!q;
+    document.getElementById('modal-edit-judul').textContent = q ? 'Edit Pertanyaan' : 'Tambah Pertanyaan';
+    document.getElementById('q-kode').value = q ? q.kode : '';
+    document.getElementById('q-kode').disabled = !!q;
+    document.getElementById('q-kategori').value = q ? q.kategori : 'identitas';
+    document.getElementById('q-teks').value = q ? q.teks : '';
+    document.getElementById('q-tipe').value = q ? q.tipe : 'teks';
+    document.getElementById('q-opsi').value = q ? (q.opsi||[]).join('|') : '';
+    document.getElementById('q-kondisi').value = q ? q.kondisi : '';
+    document.getElementById('q-urutan').value = q ? q.urutan : daftarQ.length + 1;
+    document.getElementById('q-wajib').checked = q ? q.wajib : false;
+    document.getElementById('q-aktif').checked = q ? q.aktif : true;
+    document.getElementById('modal-edit').classList.add('aktif');
+  };
+
+  window.tutupModal = function() { document.getElementById('modal-edit').classList.remove('aktif'); };
+
+  window.editQ = function(kode) {
+    var q = daftarQ.find(function(x) { return x.kode === kode; });
+    if (q) bukaModal(q);
+  };
+
+  window.simpan = function() {
+    var data = {
+      kode: document.getElementById('q-kode').value.trim(),
+      kategori: document.getElementById('q-kategori').value,
+      teks: document.getElementById('q-teks').value.trim(),
+      tipe: document.getElementById('q-tipe').value,
+      opsi: document.getElementById('q-opsi').value.trim(),
+      kondisi: document.getElementById('q-kondisi').value.trim(),
+      urutan: parseInt(document.getElementById('q-urutan').value,10) || 0,
+      wajib: document.getElementById('q-wajib').checked,
+      aktif: document.getElementById('q-aktif').checked
+    };
+    if (!data.kode || !data.teks || !data.tipe) { tampilToast('Kode, teks, dan tipe wajib diisi.', 'error'); return; }
+    panggilServer('simpanPertanyaan', data, function() {
+      tutupModal();
+      tampilToast('Pertanyaan berhasil disimpan.', 'sukses');
+      muat();
+    });
+  };
+
+  window.toggleAccordion = function(btn) {
+    btn.classList.toggle('aktif');
+    var body = btn.nextElementSibling;
+    body.classList.toggle('aktif');
+    btn.setAttribute('aria-expanded', btn.classList.contains('aktif'));
+  };
+})();
+</script>
+</body>
+</html>

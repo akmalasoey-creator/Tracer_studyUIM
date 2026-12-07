@@ -1,0 +1,154 @@
+<script>
+/* ═══════════════════════════════════════════════════════════
+   AdminScript.html — JS admin shared
+   Blueprint: bagian 10.2
+   ═══════════════════════════════════════════════════════════ */
+
+'use strict';
+
+// Inherit semua fungsi dari Script.html
+// Tambahan khusus admin:
+
+// ── State Admin ───────────────────────────────────────────
+var adminUser = null;
+
+// ── Init Admin: Cek Akses & Set UI ───────────────────────
+function initAdmin(peranMinimal, onOk) {
+  peranMinimal = peranMinimal || 'admin';
+
+  var sesi = ambilSesiAdmin();
+  if (!sesi || !sesi.token) {
+    navigasiKe('login');
+    return;
+  }
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      tampilLoading(false);
+      if (res && res.ok) {
+        adminUser = res.data;
+        setTopbarUser(adminUser);
+        setSidebarAktif();
+        if (onOk) onOk(adminUser);
+      } else {
+        hapusSesiAdmin();
+        navigasiKe('login');
+      }
+    })
+    .withFailureHandler(function() {
+      tampilLoading(false);
+      hapusSesiAdmin();
+      navigasiKe('login');
+    })
+    .cekAksesAdmin(sesi.token, peranMinimal);
+}
+
+// ── Topbar User ───────────────────────────────────────────
+function setTopbarUser(user) {
+  var el = document.getElementById('topbar-user');
+  if (!el || !user) return;
+  var inisial = (user.nama || user.email || '?').charAt(0).toUpperCase();
+  el.innerHTML = '<div class="avatar" aria-hidden="true">' + esc(inisial) + '</div>'
+    + '<span>' + esc(user.nama || user.email) + '</span>'
+    + '<span class="badge badge-info text-sm">' + esc(user.peran) + '</span>';
+}
+
+// ── Sidebar Active Link ───────────────────────────────────
+function setSidebarAktif() {
+  var page = getUrlParam('page') || 'admin';
+  document.querySelectorAll('.sidebar-nav a').forEach(function(a) {
+    var href = a.getAttribute('href') || '';
+    var p = href.includes('page=') ? href.split('page=')[1].split('&')[0] : '';
+    a.classList.toggle('aktif', p === page);
+    if (p === page) a.setAttribute('aria-current', 'page');
+  });
+}
+
+// ── Hamburger Menu ────────────────────────────────────────
+function initHamburger() {
+  var btn = document.getElementById('hamburger-btn');
+  var sidebar = document.getElementById('sidebar');
+  var overlay = document.getElementById('sidebar-overlay');
+  if (!btn || !sidebar) return;
+
+  btn.addEventListener('click', function() {
+    var terbuka = sidebar.classList.toggle('terbuka');
+    if (overlay) overlay.classList.toggle('aktif', terbuka);
+    btn.setAttribute('aria-expanded', terbuka);
+  });
+  if (overlay) {
+    overlay.addEventListener('click', function() {
+      sidebar.classList.remove('terbuka');
+      overlay.classList.remove('aktif');
+      btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+}
+
+// ── Paginasi Helper ───────────────────────────────────────
+function buatPaginasi(containerId, halaman, totalHalaman, onGanti) {
+  var container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = '';
+  if (totalHalaman <= 1) return;
+
+  var wrap = document.createElement('div');
+  wrap.className = 'paginasi-btn';
+
+  function buatBtn(teks, targetHal, disabled, aktif, ariaLabel) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = teks;
+    if (disabled) b.disabled = true;
+    if (aktif) b.className = 'aktif';
+    if (ariaLabel) b.setAttribute('aria-label', ariaLabel);
+    if (!disabled && typeof onGanti === 'function') {
+      b.addEventListener('click', function() { onGanti(targetHal); });
+    }
+    return b;
+  }
+
+  wrap.appendChild(buatBtn('‹', halaman - 1, halaman <= 1, false, 'Halaman sebelumnya'));
+  var mulai = Math.max(1, halaman - 2);
+  var akhir = Math.min(totalHalaman, halaman + 2);
+  for (var i = mulai; i <= akhir; i++) {
+    wrap.appendChild(buatBtn(String(i), i, false, i === halaman));
+  }
+  wrap.appendChild(buatBtn('›', halaman + 1, halaman >= totalHalaman, false, 'Halaman berikutnya'));
+  container.appendChild(wrap);
+}
+
+// ── Sidebar HTML ──────────────────────────────────────────
+function getSidebarHTML() {
+  var base = (typeof getBaseUrl === 'function')
+    ? getBaseUrl()
+    : ((window.APP_CONFIG && window.APP_CONFIG.baseUrl) ? window.APP_CONFIG.baseUrl : window.location.href.split('?')[0]);
+  return '<div class="sidebar-logo" style="display:flex;align-items:center;gap:10px;">'
+    + '<span class="site-logo-img" role="img" aria-label="Logo UIM" style="background-color:rgba(255,255,255,0.94);border-radius:50%;padding:3px;background-origin:content-box;"></span>'
+    + '<div>Tracer Study<br><span style="font-size:11px;font-weight:400;opacity:.7;">Fakultas Teknik UIM</span></div>'
+    + '</div>'
+    + '<nav class="sidebar-nav" aria-label="Navigasi admin">'
+    + '<a href="' + base + '?page=admin" target="_top">📊 Dashboard</a>'
+    + '<a href="' + base + '?page=responden" target="_top">👥 Data Responden</a>'
+    + '<a href="' + base + '?page=kuesioner" target="_top">📋 Kuesioner</a>'
+    + '<a href="' + base + '?page=laporan" target="_top">📈 Laporan</a>'
+    + '<a href="' + base + '?page=master" target="_top">⚙️ Master Data</a>'
+    + '<a href="' + base + '?page=users" target="_top">👤 Manajemen Admin</a>'
+    + '<a href="' + base + '?page=log" target="_top">📝 Log Aktivitas</a>'
+    + '</nav>'
+    + '<div style="padding: var(--sp-3) var(--sp-4); border-top: 1px solid rgba(255,255,255,.15);">'
+    + '<a href="' + base + '?page=index" target="_top" style="color:rgba(255,255,255,.7);font-size:12px;font-weight:600;">← Kembali ke Publik</a>'
+    + '<br><button onclick="logoutAdmin()" style="background:none;border:none;color:rgba(255,255,255,.5);font-size:11px;cursor:pointer;margin-top:8px;padding:0;">🚪 Keluar</button>'
+    + '</div>';
+}
+
+// ── Logout Admin ──────────────────────────────────────────
+function logoutAdmin() {
+  var sesi = ambilSesiAdmin();
+  if (sesi && sesi.token) {
+    try { google.script.run.logoutAdmin(sesi.token); } catch(e) {}
+  }
+  hapusSesiAdmin();
+  navigasiKe('login');
+}
+</script>

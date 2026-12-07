@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Persetujuan Data - Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+  <style>
+    .data-chip {
+      background: var(--color-primary-light);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: var(--font-size-sm);
+      font-weight: 500;
+      color: var(--color-text);
+    }
+    .data-chip-icon {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      background: rgba(0, 70, 53, 0.1);
+      color: var(--color-primary-deep);
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .consent-box {
+      background: var(--color-bg);
+      border: 1.5px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      transition: background .2s, border-color .2s;
+      cursor: pointer;
+    }
+    .consent-box.checked {
+      background: var(--color-primary-light);
+      border-color: var(--color-primary-deep);
+    }
+    .consent-status-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--font-size-xs);
+      margin-top: 4px;
+      color: var(--color-text-subtle);
+    }
+    .consent-box.checked .consent-status-line {
+      color: var(--color-primary-deep);
+      font-weight: 600;
+    }
+    .consent-actions-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 10px;
+    }
+    /* ── Google Login Box ── */
+    .google-login-box {
+      border: 1.5px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 16px;
+      text-align: center;
+      background: var(--color-surface);
+    }
+    .google-login-box.logged-in {
+      background: var(--color-primary-light);
+      border-color: var(--color-primary-deep);
+    }
+    .google-user-info {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      color: var(--color-primary-deep);
+    }
+    .google-avatar {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: var(--color-primary-deep);
+      color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;">
+  <div class="spinner"></div><span>Memproses...</span>
+</div>
+<div id="toast-container"></div>
+
+<!-- Header (Figma #1:259) -->
+<header class="site-header" role="banner">
+  <div class="container container--narrow" style="display:flex;align-items:center;justify-content:space-between;">
+    <div class="flex items-center gap-2">
+      <a href="?page=index" class="header-back-btn" aria-label="Kembali ke Beranda">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      </a>
+      <span style="font-size:18px;font-weight:600;color:var(--color-text);">Persetujuan Data</span>
+    </div>
+    <a href="?page=help" class="header-icon-btn" aria-label="Bantuan">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </a>
+  </div>
+</header>
+
+<main class="container container--narrow" style="padding-top: 20px; padding-bottom: 24px;">
+  <!-- Stepper 3 Langkah (Figma #1:143) -->
+  <div class="progress-wrap mb-3">
+    <div class="progress-header">
+      <span class="progress-label">Langkah 1 dari 3: Persetujuan Data</span>
+      <span class="badge badge-gold">33% Selesai</span>
+    </div>
+    <div class="stepper-tracks" aria-label="Tahapan pengisian">
+      <div class="stepper-track-seg aktif"><div class="bar"></div><div class="lbl"><span class="dot"></span>1. Persetujuan</div></div>
+      <div class="stepper-track-seg"><div class="bar"></div><div class="lbl"><span class="dot"></span>2. Biodata</div></div>
+      <div class="stepper-track-seg"><div class="bar"></div><div class="lbl"><span class="dot"></span>3. Kuesioner</div></div>
+    </div>
+  </div>
+
+  <!-- Institutional Banner (Figma #1:163) -->
+  <div class="banner-kampus mb-3">
+    <div class="banner-kampus-icon" aria-hidden="true">
+      <span class="site-logo-img site-logo-img--md" role="img" aria-label="Logo Universitas Islam Madura"></span>
+    </div>
+    <div>
+      <div class="banner-kampus-kicker">FAKULTAS TEKNIK UIM</div>
+      <div class="banner-kampus-title">Tracer Study Alumni</div>
+    </div>
+  </div>
+
+  <!-- Main Content Card (Figma #1:175) -->
+  <div class="card mb-4">
+    <div class="flex items-center gap-2 mb-2">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-deep)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <h1 style="font-size:20px;">Sebelum Anda Mengisi</h1>
+    </div>
+    <p class="text-sm text-muted mb-3">
+      Survei ini bertujuan untuk mengevaluasi relevansi kurikulum pendidikan Fakultas Teknik Universitas Islam Madura dengan dunia kerja, serta pemenuhan standar mutu lulusan.
+    </p>
+
+    <div class="mb-3">
+      <div class="text-sm fw-700 mb-2">Data yang akan dikumpulkan:</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div class="data-chip">
+          <span class="data-chip-icon" aria-hidden="true">👤</span>
+          <span>Nama lengkap &amp; Nomor Induk Mahasiswa (NIM)</span>
+        </div>
+        <div class="data-chip">
+          <span class="data-chip-icon" aria-hidden="true">🎓</span>
+          <span>Program Studi &amp; Tahun Kelulusan</span>
+        </div>
+        <div class="data-chip">
+          <span class="data-chip-icon" aria-hidden="true">✉️</span>
+          <span>Alamat Email aktif &amp; Nomor HP</span>
+        </div>
+        <div class="data-chip">
+          <span class="data-chip-icon" aria-hidden="true">💼</span>
+          <span>Status pekerjaan / studi lanjut &amp; masukan fakultas</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Privacy Callout Box (Figma #1:223 / #1:365) -->
+    <div class="callout-box callout-box--accent mb-4">
+      <div class="callout-icon-circle" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2 flex-wrap mb-1">
+          <span style="font-size:14px;font-weight:700;color:var(--color-primary-deep);">Jaminan Kerahasiaan</span>
+          <span class="badge badge-tint" style="background:var(--color-primary-deep);color:#fff;padding:2px 8px;font-size:11px;">Resmi FT UIM</span>
+        </div>
+        <p class="text-xs text-muted mb-0" style="line-height:1.55;">
+          Data yang Anda berikan bersifat rahasia dan hanya digunakan untuk keperluan evaluasi internal program studi serta akreditasi Fakultas Teknik UIM. Data tidak akan dipublikasikan secara terbuka atau diserahkan kepada pihak ketiga tanpa izin. Draft tidak selesai &gt;90 hari dapat dihapus oleh admin.
+        </p>
+      </div>
+    </div>
+
+    <!-- Email OTP Verification Box -->
+    <div id="otp-box" class="google-login-box mb-3">
+      <!-- Step 1: Input Email -->
+      <div id="otp-step-1">
+        <label class="form-label" for="otp-email" style="text-align:left;display:block;">
+          ✉️ Masukkan Alamat Email Anda <span class="required">*</span>
+        </label>
+        <p class="text-xs text-muted mb-2" style="text-align:left;">
+          Kami akan mengirimkan 6 digit kode verifikasi ke email Anda. Email ini akan otomatis dikunci pada formulir tracer study.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="email" id="otp-email" class="form-control" placeholder="nama.alumni@gmail.com" style="flex:1;min-width:200px;" required>
+          <button type="button" id="btn-kirim-otp" class="btn btn-primary" style="white-space:nowrap;">
+            Kirim Kode OTP
+          </button>
+        </div>
+        <span id="otp-email-error" class="form-error" role="alert" aria-live="polite"></span>
+      </div>
+
+      <!-- Step 2: Input Kode OTP (Hidden until sent) -->
+      <div id="otp-step-2" style="display:none;margin-top:14px;border-top:1px dashed var(--color-border);padding-top:14px;">
+        <label class="form-label" for="otp-kode" style="text-align:left;display:block;">
+          🔑 Masukkan Kode Verifikasi (OTP)
+        </label>
+        <p class="text-xs text-muted mb-2" style="text-align:left;">
+          Kode 6 digit telah dikirim ke <strong id="otp-sent-email"></strong>. Berlaku selama 10 menit.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="otp-kode" class="form-control" maxlength="6" placeholder="123456" inputmode="numeric" style="flex:1;min-width:140px;letter-spacing:4px;font-weight:700;font-size:16px;text-align:center;" required>
+          <button type="button" id="btn-verif-otp" class="btn btn-primary" style="white-space:nowrap;">
+            Verifikasi
+          </button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+          <span id="otp-kode-error" class="form-error" role="alert" aria-live="polite"></span>
+          <button type="button" id="btn-resend-otp" class="btn btn-text btn-sm" style="font-size:12px;padding:0;background:none;border:none;color:var(--color-primary);cursor:pointer;">Kirim ulang kode</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Verified Status -->
+      <div id="otp-step-verified" style="display:none;">
+        <div class="google-user-info">
+          <div class="google-avatar">✓</div>
+          <div>
+            <div style="font-weight:700;color:var(--color-primary-deep);">Email Berhasil Diverifikasi</div>
+            <div id="verified-email-text" style="font-size:13px;font-weight:600;color:var(--color-text);"></div>
+          </div>
+        </div>
+        <p class="text-xs text-muted mt-2 mb-0" style="text-align:center;">✓ Email ini otomatis dikunci ke form pengisian.</p>
+      </div>
+    </div>
+
+  <!-- Interactive Consent Checkbox Box (Figma #1:236 / #1:375) -->
+    <label id="consent-box" class="consent-box check-group" for="cb-setuju">
+      <input type="checkbox" id="cb-setuju" aria-describedby="persetujuan-status persetujuan-info">
+      <div>
+        <div style="font-size:15px;font-weight:500;color:var(--color-text);line-height:1.4;">
+          Saya menyetujui penggunaan data saya untuk keperluan tracer study.
+        </div>
+        <div id="persetujuan-status" class="consent-status-line">
+          <span>Wajib dicentang untuk dapat beralih ke pengisian biodata</span>
+        </div>
+      </div>
+    </label>
+    <span id="persetujuan-info" class="form-error" role="alert" aria-live="polite"></span>
+  </div>
+</main>
+
+<!-- Sticky Bottom Action Bar (Figma #1:249 / #1:386) -->
+<aside class="sticky-bottom-bar">
+  <div class="container container--narrow consent-actions-grid" style="padding:0;">
+    <a href="?page=index" class="btn btn-secondary">Batal</a>
+    <button id="btn-lanjut" class="btn btn-primary" disabled aria-disabled="true" aria-describedby="persetujuan-info">
+      <span>Setuju dan Lanjutkan</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+    </button>
+  </div>
+</aside>
+
+<?!= include('Script'); ?>
+<script>
+(function() {
+  var cb = document.getElementById('cb-setuju');
+  var box = document.getElementById('consent-box');
+  var statusLine = document.getElementById('persetujuan-status');
+  var btn = document.getElementById('btn-lanjut');
+  var errEl = document.getElementById('persetujuan-info');
+
+  var step1 = document.getElementById('otp-step-1');
+  var step2 = document.getElementById('otp-step-2');
+  var stepVerified = document.getElementById('otp-step-verified');
+  var otpBox = document.getElementById('otp-box');
+
+  var emailInput = document.getElementById('otp-email');
+  var btnKirim = document.getElementById('btn-kirim-otp');
+  var emailErr = document.getElementById('otp-email-error');
+
+  var kodeInput = document.getElementById('otp-kode');
+  var btnVerif = document.getElementById('btn-verif-otp');
+  var kodeErr = document.getElementById('otp-kode-error');
+  var btnResend = document.getElementById('btn-resend-otp');
+  var sentEmailSpan = document.getElementById('otp-sent-email');
+  var verifiedEmailText = document.getElementById('verified-email-text');
+
+  var emailAktif = '';
+  var isVerified = false;
+
+  // Cek apakah sudah verifikasi di sesi ini
+  var sesi = ambilSesiResponden();
+  if (sesi && sesi.email && sesi.token) {
+    setVerifiedUI(sesi.email);
+  }
+
+  function setVerifiedUI(email) {
+    isVerified = true;
+    emailAktif = email;
+    step1.style.display = 'none';
+    step2.style.display = 'none';
+    stepVerified.style.display = 'block';
+    otpBox.classList.add('logged-in');
+    verifiedEmailText.textContent = email;
+  }
+
+  btnKirim.addEventListener('click', function() {
+    var em = (emailInput.value || '').trim();
+    if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+      emailErr.textContent = 'Masukkan alamat email yang valid.';
+      emailErr.classList.add('visible');
+      return;
+    }
+    emailErr.textContent = '';
+    emailErr.classList.remove('visible');
+    tampilLoading(true);
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          emailAktif = em;
+          sentEmailSpan.textContent = em;
+          step2.style.display = 'block';
+          tampilToast('Kode verifikasi telah dikirim ke ' + em, 'sukses');
+          kodeInput.focus();
+        } else {
+          emailErr.textContent = (res && res.pesan) ? res.pesan : 'Gagal mengirim OTP.';
+          emailErr.classList.add('visible');
+        }
+      })
+      .withFailureHandler(function(err) {
+        tampilLoading(false);
+        emailErr.textContent = (err && err.message) ? err.message : 'Koneksi gagal.';
+        emailErr.classList.add('visible');
+      })
+      .kirimOtpResponden(em);
+  });
+
+  btnResend.addEventListener('click', function() {
+    if (!emailAktif) return;
+    tampilLoading(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          tampilToast('Kode OTP baru telah dikirim.', 'sukses');
+        } else {
+          tampilToast((res && res.pesan) ? res.pesan : 'Gagal kirim ulang OTP.', 'error');
+        }
+      })
+      .withFailureHandler(function() {
+        tampilLoading(false);
+        tampilToast('Koneksi gagal.', 'error');
+      })
+      .kirimOtpResponden(emailAktif);
+  });
+
+  btnVerif.addEventListener('click', function() {
+    var kd = (kodeInput.value || '').trim();
+    if (!kd || kd.length !== 6) {
+      kodeErr.textContent = 'Masukkan 6 digit kode OTP.';
+      kodeErr.classList.add('visible');
+      return;
+    }
+    kodeErr.textContent = '';
+    kodeErr.classList.remove('visible');
+    tampilLoading(true);
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          simpanSesiResponden(res.data.email, res.data.token);
+          setVerifiedUI(res.data.email);
+          tampilToast('Email berhasil diverifikasi!', 'sukses');
+        } else {
+          kodeErr.textContent = (res && res.pesan) ? res.pesan : 'Kode OTP tidak cocok.';
+          kodeErr.classList.add('visible');
+        }
+      })
+      .withFailureHandler(function(err) {
+        tampilLoading(false);
+        kodeErr.textContent = (err && err.message) ? err.message : 'Gagal verifikasi.';
+        kodeErr.classList.add('visible');
+      })
+      .verifikasiOtpResponden(emailAktif, kd);
+  });
+
+  cb.addEventListener('change', function() {
+    if (!isVerified) {
+      cb.checked = false;
+      emailErr.textContent = 'Verifikasi alamat email Anda terlebih dahulu.';
+      emailErr.classList.add('visible');
+      emailInput.focus();
+      return;
+    }
+    var ok = cb.checked;
+    btn.disabled = !ok;
+    btn.setAttribute('aria-disabled', !ok);
+    box.classList.toggle('checked', ok);
+    statusLine.textContent = ok
+      ? '✓ Persetujuan aktif dan tervalidasi'
+      : 'Wajib dicentang untuk dapat beralih ke pengisian biodata';
+    errEl.textContent = '';
+    errEl.classList.remove('visible');
+  });
+
+  btn.addEventListener('click', function() {
+    if (!isVerified) {
+      emailErr.textContent = 'Verifikasi alamat email Anda terlebih dahulu.';
+      emailErr.classList.add('visible');
+      return;
+    }
+    if (!cb.checked) {
+      errEl.textContent = 'Anda harus menyetujui ketentuan sebelum melanjutkan.';
+      errEl.classList.add('visible');
+      cb.focus();
+      return;
+    }
+    try { sessionStorage.setItem('ts_consent', '1'); } catch(e) {}
+    navigasiKe('form');
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Laporan - Admin Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+  <style>
+    .laporan-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: var(--sp-3);
+      margin-bottom: var(--sp-4);
+    }
+
+    .laporan-card {
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+
+    .laporan-card:hover,
+    .laporan-card.terpilih {
+      border-color: var(--color-primary);
+      background: var(--color-primary-light);
+    }
+
+    .laporan-card .ikon {
+      font-size: 36px;
+      margin-bottom: var(--sp-2);
+    }
+
+    .tabel-laporan th {
+      text-align: center;
+    }
+
+    .tabel-laporan td {
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="loading-overlay" class="loading-overlay" style="display:none;">
+    <div class="spinner"></div><span>Memuat...</span>
+  </div>
+  <div id="toast-container"></div>
+
+  <div class="admin-layout">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <div class="admin-main">
+      <div class="topbar">
+        <div class="flex items-center gap-2">
+          <button id="hamburger-btn" class="hamburger-btn" aria-label="Buka menu" aria-expanded="false">☰</button>
+          <span class="topbar-judul">Laporan & Ekspor</span>
+        </div>
+        <div id="topbar-user" class="topbar-user"></div>
+      </div>
+      <div class="admin-content">
+        <!-- Pilih Jenis Laporan -->
+        <h2 class="mb-3">Pilih Jenis Laporan</h2>
+        <div class="laporan-grid" id="laporan-grid">
+          <div class="card laporan-card" data-jenis="prodi" onclick="pilihJenis('prodi')" tabindex="0">
+            <div class="ikon">📊</div>
+            <h3>Rekap per Prodi</h3>
+            <p class="text-sm text-muted">Jumlah, persentase, dan status kerja per program studi.</p>
+          </div>
+          <div class="card laporan-card" data-jenis="tahun" onclick="pilihJenis('tahun')" tabindex="0">
+            <div class="ikon">📅</div>
+            <h3>Rekap per Tahun</h3>
+            <p class="text-sm text-muted">Distribusi status kerja per tahun lulus.</p>
+          </div>
+          <div class="card laporan-card" data-jenis="masa_tunggu" onclick="pilihJenis('masa_tunggu')" tabindex="0">
+            <div class="ikon">⏱️</div>
+            <h3>Masa Tunggu</h3>
+            <p class="text-sm text-muted">Rata-rata masa tunggu mendapat pekerjaan per prodi.</p>
+          </div>
+          <div class="card laporan-card" data-jenis="kesesuaian" onclick="pilihJenis('kesesuaian')" tabindex="0">
+            <div class="ikon">🎯</div>
+            <h3>Kesesuaian Bidang</h3>
+            <p class="text-sm text-muted">Rata-rata kesesuaian pekerjaan dengan bidang studi.</p>
+          </div>
+        </div>
+
+        <!-- Filter -->
+        <div id="area-filter" class="card mb-4" style="display:none;">
+          <h3 class="mb-3">Filter Laporan</h3>
+          <div style="display:flex; gap:var(--sp-2); flex-wrap:wrap; align-items:flex-end;">
+            <div class="form-group mb-0" style="min-width:140px;">
+              <label class="form-label text-sm" for="filter-prodi">Prodi</label>
+              <select id="filter-prodi" class="form-control">
+                <option value="">Semua</option>
+              </select>
+            </div>
+            <div class="form-group mb-0" style="min-width:120px;">
+              <label class="form-label text-sm" for="filter-tahun">Tahun</label>
+              <select id="filter-tahun" class="form-control">
+                <option value="">Semua</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="buatLaporanUI()">📊 Buat Laporan</button>
+          </div>
+        </div>
+
+        <!-- Hasil -->
+        <div id="area-hasil" style="display:none;">
+          <div class="card mb-3">
+            <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+              <h3 id="judul-hasil">Hasil Laporan</h3>
+              <button id="btn-ekspor" class="btn btn-secondary btn-sm" onclick="eksporUI()" style="display:none;">📥
+                Ekspor ke Sheet</button>
+            </div>
+            <div class="tabel-wrap">
+              <table class="tabel-data tabel-laporan" id="tabel-hasil">
+                <thead id="thead-hasil"></thead>
+                <tbody id="tbody-hasil"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <?!= include('Script'); ?>
+  <?!= include('AdminScript'); ?>
+  <script>
+    (function () {
+      var jenisAktif = '';
+      var isAdmin = false;
+
+      document.getElementById('sidebar').innerHTML = getSidebarHTML();
+      initAdmin('pengamat', function (user) {
+        isAdmin = user.peran === 'admin' || user.peran === 'super_admin';
+        if (isAdmin) document.getElementById('btn-ekspor').style.display = '';
+        initHamburger();
+        muatFilter();
+      });
+
+      function muatFilter() {
+        panggilServer('getMasterProdi', undefined, function (prodi) {
+          var sel = document.getElementById('filter-prodi');
+          prodi.forEach(function (p) {
+            var opt = document.createElement('option');
+            opt.value = p.kode; opt.textContent = p.nama;
+            sel.appendChild(opt);
+          });
+        });
+        var selT = document.getElementById('filter-tahun');
+        for (var y = new Date().getFullYear(); y >= 2000; y--) {
+          var opt = document.createElement('option');
+          opt.value = y; opt.textContent = y;
+          selT.appendChild(opt);
+        }
+      }
+
+      window.pilihJenis = function (jenis) {
+        jenisAktif = jenis;
+        document.querySelectorAll('.laporan-card').forEach(function (c) {
+          c.classList.toggle('terpilih', c.dataset.jenis === jenis);
+        });
+        document.getElementById('area-filter').style.display = 'block';
+        document.getElementById('area-hasil').style.display = 'none';
+      };
+
+      window.buatLaporanUI = function () {
+        if (!jenisAktif) return;
+        var filter = {
+          prodi: document.getElementById('filter-prodi').value,
+          tahun: document.getElementById('filter-tahun').value
+        };
+        panggilServer('buatLaporan', [jenisAktif, filter], function (data) {
+          tampilHasil(data);
+        }, function (kode, pesan) {
+          tampilPesanLaporan(pesan);
+        });
+      };
+
+      function tampilPesanLaporan(pesan) {
+        document.getElementById('area-hasil').style.display = 'block';
+        var JUDUL = { prodi: 'Rekap per Prodi', tahun: 'Rekap per Tahun Lulus', masa_tunggu: 'Masa Tunggu Kerja', kesesuaian: 'Kesesuaian Bidang' };
+        document.getElementById('judul-hasil').textContent = JUDUL[jenisAktif] || 'Hasil';
+        document.getElementById('thead-hasil').innerHTML = '';
+        document.getElementById('tbody-hasil').innerHTML =
+          '<tr><td class="text-center" style="padding:var(--sp-4);color:var(--color-warning);font-weight:600;">⚠️ ' + esc(pesan) + '</td></tr>';
+        document.getElementById('area-hasil').scrollIntoView({ behavior: 'smooth' });
+      }
+
+      function tampilHasil(data) {
+        document.getElementById('area-hasil').style.display = 'block';
+        var JUDUL = { prodi: 'Rekap per Prodi', tahun: 'Rekap per Tahun Lulus', masa_tunggu: 'Masa Tunggu Kerja', kesesuaian: 'Kesesuaian Bidang' };
+        document.getElementById('judul-hasil').textContent = JUDUL[jenisAktif] || 'Hasil';
+
+        var thead = document.getElementById('thead-hasil');
+        var tbody = document.getElementById('tbody-hasil');
+
+        if (!data || !data.length) {
+          thead.innerHTML = '';
+          tbody.innerHTML = '<tr><td class="text-center text-muted" style="padding:var(--sp-4);">Tidak ada data.</td></tr>';
+          return;
+        }
+
+        var html_h = '<tr>', html_b = '';
+
+        if (jenisAktif === 'prodi' || jenisAktif === 'tahun') {
+          var kolLabel = jenisAktif === 'prodi' ? 'Prodi' : 'Tahun';
+          var kolKey = jenisAktif === 'prodi' ? 'kode_prodi' : 'tahun';
+          html_h += '<th>' + kolLabel + '</th><th>Jumlah</th><th>Bekerja</th><th>Wirausaha</th><th>Studi</th><th>Mencari</th><th>Belum</th></tr>';
+          data.forEach(function (r) {
+            html_b += '<tr><td>' + esc(r[kolKey]) + '</td><td>' + r.jumlah + '</td><td>' + r.bekerja + '</td><td>' + r.wirausaha + '</td><td>' + r.studi + '</td><td>' + r.cari + '</td><td>' + r.belum + '</td></tr>';
+          });
+        } else if (jenisAktif === 'masa_tunggu') {
+          html_h += '<th>Prodi</th><th>Rata-rata (tahun)</th><th>Sampel</th></tr>';
+          data.forEach(function (r) {
+            var rataTeks = (r.sampel > 0 && r.rata_rata !== null) ? r.rata_rata : (r.keterangan || 'Belum ada data Q_MULAI_KERJA');
+            html_b += '<tr><td>' + esc(r.kode_prodi) + '</td><td>' + esc(rataTeks) + '</td><td>' + r.sampel + '</td></tr>';
+          });
+        } else {
+          html_h += '<th>Prodi</th><th>Rata-rata (1-5)</th><th>Sampel</th></tr>';
+          data.forEach(function (r) {
+            html_b += '<tr><td>' + esc(r.kode_prodi) + '</td><td>' + r.rata_rata + '</td><td>' + r.sampel + '</td></tr>';
+          });
+        }
+        thead.innerHTML = html_h;
+        tbody.innerHTML = html_b;
+        document.getElementById('area-hasil').scrollIntoView({ behavior: 'smooth' });
+      }
+
+      window.eksporUI = function () {
+        if (!jenisAktif || !isAdmin) return;
+        var filter = { prodi: document.getElementById('filter-prodi').value, tahun: document.getElementById('filter-tahun').value };
+        panggilServer('eksporLaporan', [jenisAktif, filter], function (data) {
+          tampilToast('Laporan diekspor: ' + data.nama, 'sukses');
+          if (data.url) window.open(data.url, '_blank');
+        });
+      };
+    })();
+  </script>
+</body>
+
+</html>

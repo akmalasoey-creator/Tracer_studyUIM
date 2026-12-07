@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detail Responden - Admin Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+  <style>
+    .detail-item { display: flex; padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-sm); }
+    .detail-item:last-child { border-bottom: none; }
+    .detail-label { width: 160px; min-width: 160px; color: var(--color-text-muted); font-weight: 600; }
+    .detail-value { flex: 1; word-break: break-word; }
+    @media (max-width: 480px) { .detail-item { flex-direction: column; gap: 2px; } .detail-label { width: auto; } }
+    .tidak-berlaku { color: var(--color-text-muted); font-style: italic; }
+  </style>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;"><div class="spinner"></div><span>Memuat...</span></div>
+<div id="toast-container"></div>
+
+<div class="admin-layout">
+  <aside id="sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="admin-main">
+    <div class="topbar">
+      <div class="flex items-center gap-2">
+        <button id="hamburger-btn" class="hamburger-btn" aria-label="Buka menu" aria-expanded="false">☰</button>
+        <span class="topbar-judul">Detail Responden</span>
+      </div>
+      <div id="topbar-user" class="topbar-user"></div>
+    </div>
+    <div class="admin-content">
+      <!-- Breadcrumb -->
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="?page=admin">Dashboard</a>
+        <span>›</span>
+        <a href="?page=responden">Data Responden</a>
+        <span>›</span>
+        <span>Detail</span>
+      </nav>
+
+      <div id="konten-detail">
+        <div class="card text-center text-muted">Memuat data responden...</div>
+      </div>
+
+      <div class="flex gap-3 mt-4">
+        <a href="?page=responden" class="btn btn-secondary">← Kembali</a>
+        <button onclick="window.print()" class="btn btn-secondary">🖨️ Cetak</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<?!= include('Script'); ?>
+<?!= include('AdminScript'); ?>
+<script>
+(function() {
+  document.getElementById('sidebar').innerHTML = getSidebarHTML();
+  var id = getUrlParam('id');
+
+  initAdmin('admin', function() {
+    initHamburger();
+    if (!id) { document.getElementById('konten-detail').innerHTML = '<div class="card"><p class="text-muted">ID tidak ditemukan.</p></div>'; return; }
+    muatDetail();
+  });
+
+  function muatDetail() {
+    panggilServer('getDetailResponden', id, function(r) {
+      var STATUS_KERJA_LABEL = {bekerja:'Bekerja',wirausaha:'Wirausaha',studi:'Melanjutkan Studi',cari:'Mencari Kerja',belum:'Belum Bekerja'};
+      var statusKerja = r.status_kerja;
+
+      function buatTab(label, aktif, tabId) {
+        return '<button class="tab-item' + (aktif?' aktif':'') + '" onclick="gatiTab(\'' + tabId + '\')" role="tab" aria-selected="' + aktif + '" aria-controls="tab-' + tabId + '">' + label + '</button>';
+      }
+      function item(lbl, val) {
+        return '<div class="detail-item"><span class="detail-label">' + esc(lbl) + '</span><span class="detail-value">' + esc(val||'-') + '</span></div>';
+      }
+
+      var html = ''
+        + '<div class="card mb-3">'
+        + '  <h2 class="mb-3">' + esc(r.nama) + '</h2>'
+        + '  <div class="flex gap-2 flex-wrap mb-3">'
+        + '    <span class="badge ' + (r.status==='selesai'?'badge-success':'badge-warning') + '">' + esc(r.status) + '</span>'
+        + '    <span class="badge badge-info">' + esc(STATUS_KERJA_LABEL[statusKerja]||statusKerja) + '</span>'
+        + '  </div>'
+        + '  <div style="font-size:var(--font-size-sm);color:var(--color-text-muted);">ID: ' + esc(r.id) + ' · Dikirim: ' + esc(r.dibuat) + ' · Diubah: ' + esc(r.diubah) + '</div>'
+        + '</div>';
+
+      html += '<div class="card">';
+      html += '<div class="tab-list" role="tablist">'
+        + buatTab('Identitas', true, 'identitas')
+        + buatTab('Pekerjaan', false, 'pekerjaan')
+        + buatTab('Pend. Lanjutan', false, 'lanjutan')
+        + buatTab('Masukan', false, 'masukan')
+        + '</div>';
+
+      // Tab Identitas
+      html += '<div id="tab-identitas" class="tab-panel aktif" role="tabpanel">'
+        + item('NIM', r.nim) + item('Nama', r.nama)
+        + item('Program Studi', r.kode_prodi) + item('Tahun Lulus', r.tahun_lulus)
+        + item('Email', r.email) + item('HP', r.hp)
+        + item('Persetujuan', r.consent ? '✅ Ya — ' + esc(r.consent_waktu) : '❌ Tidak')
+        + '</div>';
+
+      // Tab Pekerjaan
+      var j = r.jawaban || {};
+      var bekWira = statusKerja === 'bekerja' || statusKerja === 'wirausaha';
+      html += '<div id="tab-pekerjaan" class="tab-panel" role="tabpanel">';
+      if (bekWira) {
+        html += item('Instansi', j.Q_INST) + item('Jenis', j.Q_JENIS) + item('Bidang', j.Q_BIDANG)
+          + item('Posisi', j.Q_POSISI) + item('Tahun Mulai Bekerja', j.Q_MULAI_KERJA)
+          + item('Pendapatan', j.Q_GAJI) + item('Kesesuaian', j.Q_SESUAI ? j.Q_SESUAI+'/5' : '-');
+      } else {
+        html += '<p class="tidak-berlaku">Tidak berlaku untuk status kerja saat ini.</p>';
+      }
+      html += '</div>';
+
+      // Tab Lanjutan
+      html += '<div id="tab-lanjutan" class="tab-panel" role="tabpanel">';
+      if (statusKerja === 'studi') {
+        html += item('Jenjang', j.Q_LANJUT_JENJANG) + item('Kampus', j.Q_LANJUT_KAMPUS);
+      } else {
+        html += '<p class="tidak-berlaku">Tidak berlaku untuk status kerja saat ini.</p>';
+      }
+      html += '</div>';
+
+      // Tab Masukan
+      html += '<div id="tab-masukan" class="tab-panel" role="tabpanel">'
+        + item('Kompetensi', j.Q_KOMP ? j.Q_KOMP+'/5' : '-')
+        + item('Saran', j.Q_SARAN)
+        + '</div>';
+
+      html += '</div>';
+      document.getElementById('konten-detail').innerHTML = html;
+    });
+  }
+
+  window.gatiTab = function(tabId) {
+    document.querySelectorAll('.tab-item').forEach(function(t) { t.classList.remove('aktif'); t.setAttribute('aria-selected','false'); });
+    document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('aktif'); });
+    var btn = document.querySelector('[onclick="gatiTab(\'' + tabId + '\')"]');
+    var panel = document.getElementById('tab-' + tabId);
+    if (btn)   { btn.classList.add('aktif'); btn.setAttribute('aria-selected','true'); }
+    if (panel) panel.classList.add('aktif');
+  };
+})();
+</script>
+</body>
+</html>

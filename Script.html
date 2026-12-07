@@ -1,0 +1,337 @@
+<script>
+/* ═══════════════════════════════════════════════════════════
+   Script.html — JS publik (alumni)
+   Blueprint: bagian 10.1, 12, 13.1
+   ═══════════════════════════════════════════════════════════ */
+
+'use strict';
+
+// ── Sesi Verifikasi Email & Admin (sessionStorage) ──────────
+var SESI_RESP_KEY = 'ts_sesi_responden'; // { email, token }
+var SESI_ADM_KEY  = 'ts_sesi_admin';     // { token, user: { email, nama, peran } }
+
+/** Simpan sesi responden terverifikasi */
+function simpanSesiResponden(email, token) {
+  try {
+    sessionStorage.setItem(SESI_RESP_KEY, JSON.stringify({
+      email: String(email).toLowerCase().trim(),
+      token: token
+    }));
+  } catch (e) {}
+}
+
+/** Ambil sesi responden terverifikasi */
+function ambilSesiResponden() {
+  try {
+    var raw = sessionStorage.getItem(SESI_RESP_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+/** Hapus sesi responden */
+function hapusSesiResponden() {
+  try { sessionStorage.removeItem(SESI_RESP_KEY); } catch (e) {}
+}
+
+/** Simpan sesi login admin */
+function simpanSesiAdmin(token, user) {
+  try {
+    sessionStorage.setItem(SESI_ADM_KEY, JSON.stringify({
+      token: token,
+      user: user
+    }));
+  } catch (e) {}
+}
+
+/** Ambil sesi admin */
+function ambilSesiAdmin() {
+  try {
+    var raw = sessionStorage.getItem(SESI_ADM_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+/** Hapus sesi admin (logout) */
+function hapusSesiAdmin() {
+  try { sessionStorage.removeItem(SESI_ADM_KEY); } catch (e) {}
+}
+
+// ── Toast ──────────────────────────────────────────────────
+function tampilToast(pesan, tipe) {
+  tipe = tipe || 'info'; // sukses | error | info
+  var container = document.getElementById('toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    document.body.appendChild(container);
+  }
+  var toast = document.createElement('div');
+  toast.className = 'toast toast-' + tipe;
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  toast.textContent = pesan;
+  container.appendChild(toast);
+  setTimeout(function() { toast.remove(); }, 4000);
+}
+
+// ── Escape HTML (client-side) ───────────────────────────────
+function esc(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// ── Loading State ───────────────────────────────────────────
+function tampilLoading(aktif) {
+  var el = document.getElementById('loading-overlay');
+  if (!el) return;
+  el.style.display = aktif ? 'flex' : 'none';
+}
+
+// ── Handler standar google.script.run ───────────────────────
+function buatHandler(onOk, onGagal) {
+  return {
+    withSuccessHandler: function(cb) {
+      return google.script.run
+        .withSuccessHandler(function(res) {
+          tampilLoading(false);
+          if (res && res.ok) {
+            if (cb) cb(res.data);
+            else if (onOk) onOk(res.data);
+          } else {
+            var pesan = res && res.pesan ? res.pesan : 'Terjadi kesalahan. Silakan coba lagi.';
+            if (onGagal) onGagal(res ? res.kode : 'SERVER', pesan);
+            else tampilToast(pesan, 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          tampilLoading(false);
+          var pesan = err && err.message ? err.message : 'Koneksi gagal. Periksa koneksi internet Anda.';
+          if (onGagal) onGagal('SERVER', pesan);
+          else tampilToast(pesan, 'error');
+        });
+    }
+  };
+}
+
+/**
+ * Panggil fungsi server dengan format standar.
+ * @param {string} namaFungsi
+ * @param {*} arg
+ * @param {function} onOk - dipanggil dengan res.data jika ok
+ * @param {function} [onGagal] - dipanggil dengan (kode, pesan)
+ */
+function panggilServer(namaFungsi, arg, onOk, onGagal) {
+  tampilLoading(true);
+  var runner = google.script.run
+    .withSuccessHandler(function(res) {
+      tampilLoading(false);
+      if (res && res.ok) {
+        if (onOk) onOk(res.data);
+      } else {
+        var pesan = res && res.pesan ? res.pesan : 'Terjadi kesalahan.';
+        if (onGagal) onGagal(res ? res.kode : 'SERVER', pesan);
+        else tampilToast(pesan, 'error');
+      }
+    })
+    .withFailureHandler(function(err) {
+      tampilLoading(false);
+      var pesan = err && err.message ? err.message : 'Koneksi gagal.';
+      if (onGagal) onGagal('SERVER', pesan);
+      else tampilToast(pesan, 'error');
+    });
+
+  if (arg !== undefined) {
+    runner[namaFungsi](arg);
+  } else {
+    runner[namaFungsi]();
+  }
+}
+
+// ── Validasi Klien ──────────────────────────────────────────
+var Validasi = {
+  nim: function(v) {
+    if (!v) return 'NIM wajib diisi';
+    if (!/^\d{11}$/.test(String(v).trim())) return 'NIM harus 11 digit angka';
+    return null;
+  },
+  nama: function(v) {
+    if (!v || !v.trim()) return 'Nama wajib diisi';
+    if (v.length > 100) return 'Nama maksimal 100 karakter';
+    return null;
+  },
+  email: function(v) {
+    if (!v) return 'Email wajib diisi';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Format email tidak valid';
+    return null;
+  },
+  hp: function(v) {
+    if (!v) return 'Nomor HP wajib diisi';
+    if (!/^08\d+$/.test(String(v))) return 'HP harus diawali 08 dan hanya angka';
+    if (v.length < 10 || v.length > 13) return 'HP harus 10-13 digit';
+    return null;
+  },
+  wajib: function(v) {
+    if (v == null || String(v).trim() === '') return 'Field ini wajib diisi';
+    return null;
+  }
+};
+
+// ── Tampilkan Error Field ───────────────────────────────────
+function tampilErrorField(fieldId, pesan) {
+  var field = document.getElementById(fieldId);
+  var errEl = document.getElementById(fieldId + '-error');
+  if (field) field.classList.toggle('error', !!pesan);
+  if (errEl) {
+    errEl.textContent = pesan || '';
+    errEl.classList.toggle('visible', !!pesan);
+  }
+}
+
+function bersihkanError() {
+  document.querySelectorAll('.form-control.error').forEach(function(el) {
+    el.classList.remove('error');
+  });
+  document.querySelectorAll('.form-error.visible').forEach(function(el) {
+    el.classList.remove('visible');
+    el.textContent = '';
+  });
+}
+
+// ── Tampilkan Error dari Server ─────────────────────────────
+function tampilErrorServer(errors) {
+  if (typeof errors === 'string') {
+    tampilToast(errors, 'error');
+    return;
+  }
+  for (var key in errors) {
+    if (errors.hasOwnProperty(key)) {
+      tampilErrorField('form-' + key, errors[key]);
+    }
+  }
+  // Fokus ke field pertama yang error
+  var pertama = document.querySelector('.form-control.error');
+  if (pertama) pertama.focus();
+}
+
+// ── Draft LocalStorage (cadangan offline) ───────────────────
+// Catatan: ini hanya cadangan sementara jika koneksi putus.
+// Draft utama disimpan di server via simpanDraft().
+var DRAFT_KEY = 'ts_draft_lokal';
+
+function simpanDraftLokal(data) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+  } catch (e) { /* localStorage bisa dibatasi di iframe GAS */ }
+}
+
+function muatDraftLokal() {
+  try {
+    var raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function hapusDraftLokal() {
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+}
+
+// ── Konfirmasi Modal ────────────────────────────────────────
+function tampilKonfirmasi(pesan, onYa, onTidak) {
+  var modal = document.getElementById('modal-konfirmasi');
+  var pesanEl = document.getElementById('modal-konfirmasi-pesan');
+  var btnYa  = document.getElementById('modal-btn-ya');
+  var btnTidak = document.getElementById('modal-btn-tidak');
+  if (!modal) return;
+  if (pesanEl) pesanEl.textContent = pesan;
+  modal.classList.add('aktif');
+
+  // Clone untuk hapus listener lama
+  var yaBaru    = btnYa.cloneNode(true);
+  var tidakBaru = btnTidak.cloneNode(true);
+  btnYa.parentNode.replaceChild(yaBaru, btnYa);
+  btnTidak.parentNode.replaceChild(tidakBaru, btnTidak);
+
+  yaBaru.addEventListener('click', function() {
+    modal.classList.remove('aktif');
+    if (onYa) onYa();
+  });
+  tidakBaru.addEventListener('click', function() {
+    modal.classList.remove('aktif');
+    if (onTidak) onTidak();
+  });
+}
+
+// ── URL & Navigasi helper (kompatibel iframe GAS) ──────────
+function getBaseUrl() {
+  if (window.APP_CONFIG && window.APP_CONFIG.baseUrl) {
+    return window.APP_CONFIG.baseUrl;
+  }
+  return window.location.href.split('?')[0];
+}
+
+function getUrlParam(nama) {
+  if (window.APP_CONFIG && window.APP_CONFIG.params && window.APP_CONFIG.params[nama] != null) {
+    return String(window.APP_CONFIG.params[nama]);
+  }
+  return new URLSearchParams(window.location.search).get(nama);
+}
+
+function buatUrl(page, params) {
+  var url = getBaseUrl() + '?page=' + encodeURIComponent(page);
+  if (params) {
+    for (var k in params) {
+      if (params.hasOwnProperty(k) && params[k] != null) {
+        url += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+      }
+    }
+  }
+  return url;
+}
+
+function navigasiKe(page, params) {
+  var url = buatUrl(page, params);
+  try {
+    if (window.top && window.top !== window) {
+      window.top.location.href = url;
+      return;
+    }
+  } catch (e) {
+    try {
+      var opened = window.open(url, '_top');
+      if (opened) return;
+    } catch (e2) {}
+  }
+  window.location.href = url;
+}
+
+function perbaikiTautanRelative_(root) {
+  (root || document).querySelectorAll('a[href^="?page="]').forEach(function(a) {
+    var href = a.getAttribute('href');
+    a.setAttribute('href', getBaseUrl() + href);
+    if (!a.getAttribute('target')) a.setAttribute('target', '_top');
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  perbaikiTautanRelative_(document);
+});
+
+document.addEventListener('click', function(e) {
+  var a = e.target && e.target.closest ? e.target.closest('a[href^="?page="]') : null;
+  if (!a) return;
+  e.preventDefault();
+  var url = getBaseUrl() + a.getAttribute('href');
+  try {
+    if (window.top && window.top !== window) {
+      window.top.location.href = url;
+      return;
+    }
+  } catch (err) {}
+  window.location.href = url;
+});
+</script>

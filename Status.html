@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cek Status - Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div id="loading-overlay" class="loading-overlay" style="display:none;">
+  <div class="spinner"></div><span>Memeriksa...</span>
+</div>
+<div id="toast-container"></div>
+
+<header class="site-header" role="banner">
+  <div class="container container--narrow" style="display:flex;align-items:center;justify-content:space-between;">
+    <a href="?page=index" class="site-logo">
+      <span class="site-logo-img" role="img" aria-label="Logo Universitas Islam Madura"></span>
+      <span>Tracer Study FTUIM</span>
+    </a>
+    <nav class="site-nav">
+      <a href="?page=index" class="site-nav-link">Beranda</a>
+      <a href="?page=help" class="site-nav-link">Bantuan</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container container--narrow" style="padding: var(--sp-5) var(--sp-3) var(--sp-6);">
+  <div class="card">
+    <h1 class="mb-3">🔍 Cek Status Pengisian</h1>
+    <p class="text-muted mb-4">Masukkan NIM Anda untuk memeriksa status pengisian tracer study.</p>
+
+    <div class="form-group">
+      <label class="form-label" for="input-nim">NIM <span class="required">*</span></label>
+      <input type="text" id="input-nim" class="form-control" maxlength="11" placeholder="Masukkan 11 digit NIM" inputmode="numeric">
+      <span id="input-nim-error" class="form-error" role="alert" aria-live="polite"></span>
+    </div>
+
+    <button id="btn-cek" class="btn btn-primary btn--full">Cek Status</button>
+
+    <!-- Hasil -->
+    <div id="hasil-status" style="display:none; margin-top: var(--sp-4);">
+      <div id="kartu-status" class="card" style="text-align:center;"></div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">Fakultas Teknik, Universitas Islam Madura</div>
+</footer>
+
+<?!= include('Script'); ?>
+<script>
+(function() {
+  var btn = document.getElementById('btn-cek');
+  var input = document.getElementById('input-nim');
+
+  btn.addEventListener('click', cekStatusNim);
+  input.addEventListener('keydown', function(e) { if (e.key === 'Enter') cekStatusNim(); });
+
+  function cekStatusNim() {
+    var nim = input.value.trim();
+    var err = Validasi.nim(nim);
+    if (err) {
+      tampilErrorField('input-nim', err);
+      return;
+    }
+    tampilErrorField('input-nim', null);
+
+    panggilServer('cekStatus', nim, function(data) {
+      var el = document.getElementById('kartu-status');
+      var html = '';
+
+      if (data.status === 'selesai') {
+        html = '<div style="font-size:48px;margin-bottom:8px;">✅</div>'
+             + '<span class="badge badge-success" style="font-size:14px;">Selesai</span>'
+             + '<p class="mt-3 text-muted text-sm">Pengisian selesai pada ' + esc(data.tanggal) + '</p>';
+      } else if (data.status === 'draft') {
+        html = '<div style="font-size:48px;margin-bottom:8px;">📝</div>'
+             + '<span class="badge badge-warning" style="font-size:14px;">Draft</span>'
+             + '<p class="mt-3 text-muted text-sm">Pengisian belum selesai. Terakhir diubah: ' + esc(data.tanggal) + '</p>'
+             + '<a href="' + esc(buatUrl('form')) + '" target="_top" class="btn btn-primary btn-sm mt-3">Lanjutkan Pengisian</a>';
+      } else {
+        html = '<div style="font-size:48px;margin-bottom:8px;">📭</div>'
+             + '<span class="badge badge-muted" style="font-size:14px;">Belum Mengisi</span>'
+             + '<p class="mt-3 text-muted text-sm">NIM ini belum pernah mengisi tracer study.</p>'
+             + '<a href="' + esc(buatUrl('consent')) + '" target="_top" class="btn btn-primary btn-sm mt-3">Isi Sekarang</a>';
+      }
+
+      el.innerHTML = html;
+      document.getElementById('hasil-status').style.display = 'block';
+    });
+  }
+})();
+</script>
+</body>
+</html>

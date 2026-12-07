@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pengiriman Berhasil - Tracer Study FTUIM</title>
+  <?!= include('Style'); ?>
+  <style>
+    .crest-wrap {
+      position: relative;
+      width: 96px; height: 96px;
+      margin: 12px auto 20px;
+    }
+    .crest-halo {
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      background: rgba(255, 224, 142, 0.45);
+      filter: blur(12px);
+    }
+    .crest-ring {
+      position: relative;
+      width: 96px; height: 96px;
+      border-radius: 50%;
+      background: #fff;
+      padding: 6px;
+      box-shadow: var(--shadow-elevated);
+    }
+    .crest-inner {
+      width: 100%; height: 100%;
+      border-radius: 50%;
+      background: var(--color-primary);
+      color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.08);
+    }
+    .crest-star {
+      position: absolute;
+      right: -4px; top: -4px;
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: var(--color-accent-light);
+      color: var(--color-accent-dark);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: var(--shadow-card);
+      font-size: 15px;
+    }
+
+    .receipt-card {
+      background: var(--color-surface);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      border: 1px solid rgba(208, 219, 237, 0.7);
+      overflow: hidden;
+      position: relative;
+      text-align: left;
+      margin-bottom: 16px;
+    }
+    .receipt-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 6px;
+      background: var(--color-primary);
+    }
+    .receipt-head {
+      background: var(--color-primary-light);
+      padding: 10px 16px 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .receipt-body { padding: 16px 16px 16px 20px; }
+    .ref-box {
+      background: var(--color-primary-light);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 6px 0 14px;
+    }
+    .ref-code {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--color-text);
+      word-break: break-all;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--color-surface-tint);
+    }
+  </style>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<!-- Header (Figma #1:1478) -->
+<header class="site-header" role="banner">
+  <div class="container container--narrow" style="display:flex;align-items:center;justify-content:space-between;">
+    <div class="flex items-center gap-2">
+      <span class="site-logo-img" role="img" aria-label="Logo Universitas Islam Madura"></span>
+      <div>
+        <div style="font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--color-accent-text);">TRACER STUDY FT UIM</div>
+        <div style="font-size:16px;font-weight:700;color:var(--color-text);line-height:1.2;">Konfirmasi Pengiriman</div>
+      </div>
+    </div>
+    <a href="?page=index" class="header-back-btn" aria-label="Tutup">✕</a>
+  </div>
+</header>
+
+<main class="container container--narrow text-center" style="padding: 28px 16px 48px;">
+  <!-- Academic Crest Emblem -->
+  <div class="crest-wrap" aria-hidden="true">
+    <div class="crest-halo"></div>
+    <div class="crest-ring">
+      <div class="crest-inner">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+    </div>
+    <div class="crest-star">★</div>
+  </div>
+
+  <div style="font-size:12px;font-weight:600;letter-spacing:0.1em;color:var(--color-accent-text);text-transform:uppercase;margin-bottom:4px;">
+    KONFIRMASI PENGIRIMAN
+  </div>
+  <h1 style="font-size:28px;margin-bottom:8px;">Terima Kasih!</h1>
+  <p style="font-weight:500;color:var(--color-text);margin-bottom:8px;">Jawaban tracer study Anda telah berhasil dikirim.</p>
+  <p class="text-sm text-muted mb-4" style="max-width:440px;margin-left:auto;margin-right:auto;">
+    Partisipasi Anda sangat berharga dalam memperkuat mutu kurikulum serta mendukung pemenuhan akreditasi unggul Fakultas Teknik Universitas Islam Madura.
+  </p>
+
+  <!-- Submission Receipt Card -->
+  <div class="receipt-card">
+    <div class="receipt-head">
+      <span class="text-sm fw-700" style="color:var(--color-text);">🛡️ Bukti Pengisian Resmi</span>
+      <span class="badge" style="background:var(--color-surface-track);color:var(--color-primary-deep);font-size:11px;">Tervalidasi</span>
+    </div>
+    <div class="receipt-body">
+      <div class="text-xs text-muted">Nomor Referensi Pengiriman</div>
+      <div class="ref-box">
+        <code id="ref-id" class="ref-code">-</code>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="salinRef()" aria-label="Salin nomor referensi" style="min-height:32px;">
+          📋 Salin
+        </button>
+      </div>
+      <div class="meta-grid">
+        <div>
+          <div class="text-xs text-muted">🕒 Waktu Submit</div>
+          <div id="waktu-submit" class="text-sm fw-700 mt-1">-</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted">🏛️ Unit Fakultas</div>
+          <div class="text-sm fw-700 mt-1">Fakultas Teknik UIM</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout-box mb-4" style="text-align:left;">
+    <div class="callout-icon-soft" aria-hidden="true">📩</div>
+    <span class="text-xs text-muted">Simpan nomor referensi ini untuk keperluan pengecekan status pengisian atau verifikasi administrasi alumni.</span>
+  </div>
+
+  <!-- Action Buttons -->
+  <div style="display:flex;flex-direction:column;gap:10px;">
+    <a href="?page=index" class="btn btn-primary btn--full" style="min-height:48px;border-radius:12px;">
+      🏠 Kembali ke Beranda
+    </a>
+    <button type="button" onclick="unduhRingkasan()" class="btn btn-outline btn--full" style="min-height:48px;border-radius:12px;">
+      📄 Unduh Ringkasan (.txt)
+    </button>
+  </div>
+
+  <p class="text-xs text-muted mt-4">
+    Butuh bantuan atau koreksi data? <a href="?page=help" style="text-decoration:underline;font-weight:600;">Pusat Bantuan FT UIM</a>
+  </p>
+</main>
+
+<?!= include('Script'); ?>
+<script>
+(function() {
+  var id = getUrlParam('id');
+  if (id) document.getElementById('ref-id').textContent = id;
+  document.getElementById('waktu-submit').textContent = new Date().toLocaleString('id-ID', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+
+  hapusDraftLokal();
+  try { sessionStorage.removeItem('ts_consent'); } catch(e) {}
+})();
+
+function salinRef() {
+  var id = document.getElementById('ref-id').textContent;
+  if (!id || id === '-') return;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(id).then(function() { tampilToast('Nomor referensi disalin!', 'sukses'); });
+  } else {
+    var ta = document.createElement('textarea');
+    ta.value = id; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    tampilToast('Nomor referensi disalin!', 'sukses');
+  }
+}
+
+function unduhRingkasan() {
+  var id = document.getElementById('ref-id').textContent;
+  var waktu = document.getElementById('waktu-submit').textContent;
+  var lines = [
+    'BUKTI PENGISIAN TRACER STUDY ALUMNI',
+    'Fakultas Teknik - Universitas Islam Madura',
+    '========================================',
+    'Nomor Referensi : ' + id,
+    'Waktu Submit    : ' + waktu
+  ];
+  try {
+    var raw = sessionStorage.getItem('ts_last_summary');
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && s.data) {
+        lines.push('NIM             : ' + (s.data.nim || '-'));
+        lines.push('Nama            : ' + (s.data.nama || '-'));
+        lines.push('Program Studi   : ' + (s.data.kode_prodi || '-'));
+        lines.push('Tahun Lulus     : ' + (s.data.tahun_lulus || '-'));
+        lines.push('Status          : ' + (s.data.status_kerja || '-'));
+      }
+    }
+  } catch(e) {}
+  var blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8;' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'bukti-tracer-study-' + id + '.txt';
+  a.click();
+}
+</script>
+</body>
+</html>
