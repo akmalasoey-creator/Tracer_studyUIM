@@ -334,4 +334,143 @@ document.addEventListener('click', function(e) {
   } catch (err) {}
   window.location.href = url;
 });
+
+// ── Shared Admin OTP Login Controller ─────────────────────
+/**
+ * Menghubungkan elemen UI form login OTP admin (dipakai di Index.html modal & Login.html).
+ * @param {Object} ids - mapping id elemen HTML
+ */
+function initAdminOtpUI(ids) {
+  var stepEmail  = document.getElementById(ids.stepEmail);
+  var stepOtp    = document.getElementById(ids.stepOtp);
+  var emailInput = document.getElementById(ids.emailInput);
+  var emailErr   = document.getElementById(ids.emailErr);
+  var btnKirim   = document.getElementById(ids.btnKirim);
+  var kodeInput  = document.getElementById(ids.kodeInput);
+  var kodeErr    = document.getElementById(ids.kodeErr);
+  var btnMasuk   = document.getElementById(ids.btnMasuk);
+  var sentEmail  = document.getElementById(ids.sentEmail);
+  var btnGanti   = document.getElementById(ids.btnGanti);
+  var btnResend  = document.getElementById(ids.btnResend);
+  if (!stepEmail || !stepOtp || !btnKirim || !btnMasuk) return null;
+
+  var emailAktif = '';
+
+  function setErr(el, msg) {
+    if (!el) return;
+    el.textContent = msg || '';
+    el.classList.toggle('visible', !!msg);
+  }
+
+  function resetUI() {
+    stepOtp.style.display = 'none';
+    stepEmail.style.display = 'block';
+    if (kodeInput) kodeInput.value = '';
+    setErr(emailErr, '');
+    setErr(kodeErr, '');
+  }
+
+  function cekSesiDanMasuk(onBelumLogin) {
+    var sesi = ambilSesiAdmin();
+    if (!sesi || !sesi.token) {
+      if (onBelumLogin) onBelumLogin();
+      return;
+    }
+    tampilLoading(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          navigasiKe('admin');
+        } else {
+          hapusSesiAdmin();
+          if (onBelumLogin) onBelumLogin();
+        }
+      })
+      .withFailureHandler(function() {
+        tampilLoading(false);
+        hapusSesiAdmin();
+        if (onBelumLogin) onBelumLogin();
+      })
+      .cekAksesAdmin(sesi.token, 'pengamat');
+  }
+
+  btnKirim.addEventListener('click', function() {
+    var em = (emailInput.value || '').trim().toLowerCase();
+    if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+      setErr(emailErr, 'Masukkan alamat email yang valid.');
+      return;
+    }
+    setErr(emailErr, '');
+    tampilLoading(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          emailAktif = em;
+          if (sentEmail) sentEmail.textContent = em;
+          stepEmail.style.display = 'none';
+          stepOtp.style.display = 'block';
+          tampilToast('Kode OTP berhasil dikirim.', 'sukses');
+          if (kodeInput) kodeInput.focus();
+        } else {
+          setErr(emailErr, (res && res.pesan) ? res.pesan : 'Gagal mengirim OTP.');
+        }
+      })
+      .withFailureHandler(function(err) {
+        tampilLoading(false);
+        setErr(emailErr, (err && err.message) ? err.message : 'Koneksi gagal.');
+      })
+      .kirimOtpAdmin(em);
+  });
+
+  if (btnResend) {
+    btnResend.addEventListener('click', function() {
+      if (!emailAktif) return;
+      tampilLoading(true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          tampilLoading(false);
+          if (res && res.ok) tampilToast('Kode OTP baru telah dikirim.', 'sukses');
+          else tampilToast((res && res.pesan) ? res.pesan : 'Gagal kirim ulang OTP.', 'error');
+        })
+        .withFailureHandler(function() {
+          tampilLoading(false);
+          tampilToast('Koneksi gagal.', 'error');
+        })
+        .kirimOtpAdmin(emailAktif);
+    });
+  }
+
+  if (btnGanti) {
+    btnGanti.addEventListener('click', resetUI);
+  }
+
+  btnMasuk.addEventListener('click', function() {
+    var kd = (kodeInput.value || '').trim();
+    if (!kd || kd.length !== 6) {
+      setErr(kodeErr, 'Masukkan 6 digit kode OTP.');
+      return;
+    }
+    setErr(kodeErr, '');
+    tampilLoading(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        tampilLoading(false);
+        if (res && res.ok) {
+          simpanSesiAdmin(res.data.token, res.data.user);
+          navigasiKe('admin');
+        } else {
+          setErr(kodeErr, (res && res.pesan) ? res.pesan : 'Kode OTP salah atau kadaluarsa.');
+        }
+      })
+      .withFailureHandler(function(err) {
+        tampilLoading(false);
+        setErr(kodeErr, (err && err.message) ? err.message : 'Gagal memverifikasi OTP.');
+      })
+      .verifikasiOtpAdmin(emailAktif, kd);
+  });
+
+  return { reset: resetUI, cekSesiDanMasuk: cekSesiDanMasuk };
+}
 </script>

@@ -18,7 +18,7 @@ function initAdmin(peranMinimal, onOk) {
 
   var sesi = ambilSesiAdmin();
   if (!sesi || !sesi.token) {
-    navigasiKe('login');
+    navigasiKe('index', { login: 'admin' });
     return;
   }
 
@@ -32,13 +32,13 @@ function initAdmin(peranMinimal, onOk) {
         if (onOk) onOk(adminUser);
       } else {
         hapusSesiAdmin();
-        navigasiKe('login');
+        navigasiKe('index', { login: 'admin' });
       }
     })
     .withFailureHandler(function() {
       tampilLoading(false);
       hapusSesiAdmin();
-      navigasiKe('login');
+      navigasiKe('index', { login: 'admin' });
     })
     .cekAksesAdmin(sesi.token, peranMinimal);
 }
@@ -149,6 +149,6 @@ function logoutAdmin() {
     try { google.script.run.logoutAdmin(sesi.token); } catch(e) {}
   }
   hapusSesiAdmin();
-  navigasiKe('login');
+  navigasiKe('index');
 }
 </script>

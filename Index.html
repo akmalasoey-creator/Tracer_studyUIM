@@ -92,12 +92,44 @@
       display: none;
     }
 
+    .btn-nav-admin {
+      min-height: 34px;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .modal-login-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: var(--sp-3);
+    }
+    .modal-close-btn {
+      width: 34px; height: 34px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--color-border);
+      background: var(--color-surface);
+      color: var(--color-text-muted);
+      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 16px; line-height: 1;
+      flex-shrink: 0;
+    }
+    .modal-close-btn:hover { background: var(--color-primary-light); color: var(--color-primary-deep); }
+
     @media (max-width: 900px) {
       .hero-grid { grid-template-columns: 1fr; }
       .hero-illustration-card { height: 240px; }
       .hero-title { font-size: 26px; line-height: 34px; }
       .hero-section { padding: 28px 0 20px; }
       .mengapa-section { padding: 40px 0; }
+    }
+    @media (max-width: 600px) {
+      .site-logo { font-size: 14px; gap: 8px; }
+      .site-logo-img { width: 30px; height: 30px; }
+      .site-nav { gap: 6px; }
+      .site-nav-link { padding: 6px 8px; font-size: 12px; }
+      .btn-nav-admin { padding: 5px 9px; font-size: 12px; min-height: 32px; }
     }
   </style>
 </head>
@@ -118,6 +150,9 @@
     <nav class="site-nav" aria-label="Navigasi utama">
       <a href="?page=status" class="site-nav-link">Cek Status</a>
       <a href="?page=help" class="site-nav-link site-nav-hide-mobile">Bantuan</a>
+      <button type="button" id="btn-nav-admin" class="btn btn-secondary btn-nav-admin" aria-label="Login Admin">
+        🔐 <span>Login Admin</span>
+      </button>
       <a href="?page=help" class="header-icon-btn" aria-label="Bantuan & Informasi" title="Bantuan">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       </a>
@@ -244,7 +279,7 @@
       <div class="text-right" style="min-width:200px;">
         <div style="font-weight:600;color:var(--color-text);margin-bottom:6px;">Hubungi Kami</div>
         <div class="text-sm text-muted">
-          <a href="?page=help">Pusat Bantuan</a> · <a href="?page=status">Cek Status</a>
+          <a href="?page=help">Pusat Bantuan</a> · <a href="?page=status">Cek Status</a> · <button type="button" id="link-footer-admin" style="background:none;border:none;padding:0;color:var(--color-primary-deep);font-weight:600;cursor:pointer;font-family:inherit;font-size:inherit;">Login Admin</button>
         </div>
       </div>
     </div>
@@ -252,9 +287,105 @@
   </div>
 </footer>
 
+<!-- Modal Login Admin (terintegrasi di halaman awal) -->
+<div id="modal-login-admin" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-admin-title">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-login-head">
+      <div class="flex items-center gap-2">
+        <span class="site-logo-img site-logo-img--md" role="img" aria-label="Logo Universitas Islam Madura"></span>
+        <div>
+          <h2 id="modal-admin-title" style="font-size:18px;font-weight:700;margin:0;color:var(--color-text);">Login Panel Admin</h2>
+          <div class="text-xs text-muted">Tracer Study Fakultas Teknik UIM</div>
+        </div>
+      </div>
+      <button type="button" id="btn-tutup-modal-admin" class="modal-close-btn" aria-label="Tutup">✕</button>
+    </div>
+
+    <div id="idx-adm-step-email">
+      <div class="form-group">
+        <label class="form-label" for="idx-adm-email">Email Admin Terdaftar <span class="required">*</span></label>
+        <input type="email" id="idx-adm-email" class="form-control" placeholder="admin@gmail.com" required>
+        <span id="idx-adm-email-error" class="form-error" role="alert" aria-live="polite"></span>
+        <div class="form-hint">Email harus sudah terdaftar aktif di sheet Admin</div>
+      </div>
+      <button type="button" id="btn-idx-adm-kirim" class="btn btn-primary btn--full mt-2">
+        ✉️ Kirim Kode OTP ke Email
+      </button>
+    </div>
+
+    <div id="idx-adm-step-otp" style="display:none;">
+      <div class="form-group">
+        <label class="form-label" for="idx-adm-kode">Kode Verifikasi (OTP) <span class="required">*</span></label>
+        <input type="text" id="idx-adm-kode" class="form-control" maxlength="6" placeholder="123456" inputmode="numeric" style="letter-spacing:4px;font-weight:700;font-size:18px;text-align:center;" required>
+        <span id="idx-adm-kode-error" class="form-error" role="alert" aria-live="polite"></span>
+        <div class="form-hint">Masukkan 6 digit kode yang dikirim ke <strong id="idx-adm-sent-email"></strong></div>
+      </div>
+      <button type="button" id="btn-idx-adm-masuk" class="btn btn-primary btn--full mt-2">
+        🔑 Masuk ke Panel Admin
+      </button>
+      <div class="flex justify-between items-center mt-3">
+        <button type="button" id="btn-idx-adm-ganti" class="btn btn-text btn-sm" style="padding:0;font-size:12px;">← Ganti email</button>
+        <button type="button" id="btn-idx-adm-resend" class="btn btn-text btn-sm" style="padding:0;font-size:12px;">Kirim ulang OTP</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <?!= include('Script'); ?>
 <script>
 (function() {
+  // ── Inisialisasi Login Admin di Halaman Awal ─────────────
+  var modalAdmin = document.getElementById('modal-login-admin');
+  var btnNavAdmin = document.getElementById('btn-nav-admin');
+  var linkFooterAdmin = document.getElementById('link-footer-admin');
+  var btnTutupModal = document.getElementById('btn-tutup-modal-admin');
+
+  var otpCtrl = initAdminOtpUI({
+    stepEmail:  'idx-adm-step-email',
+    stepOtp:    'idx-adm-step-otp',
+    emailInput: 'idx-adm-email',
+    emailErr:   'idx-adm-email-error',
+    btnKirim:   'btn-idx-adm-kirim',
+    kodeInput:  'idx-adm-kode',
+    kodeErr:    'idx-adm-kode-error',
+    btnMasuk:   'btn-idx-adm-masuk',
+    sentEmail:  'idx-adm-sent-email',
+    btnGanti:   'btn-idx-adm-ganti',
+    btnResend:  'btn-idx-adm-resend'
+  });
+
+  function tampilModalAdmin() {
+    if (!modalAdmin) return;
+    if (otpCtrl) otpCtrl.reset();
+    modalAdmin.classList.add('aktif');
+    var emailEl = document.getElementById('idx-adm-email');
+    if (emailEl) setTimeout(function() { emailEl.focus(); }, 50);
+  }
+
+  function tutupModalAdmin() {
+    if (modalAdmin) modalAdmin.classList.remove('aktif');
+  }
+
+  function bukaLoginAdmin(e) {
+    if (e) e.preventDefault();
+    if (otpCtrl) otpCtrl.cekSesiDanMasuk(tampilModalAdmin);
+    else tampilModalAdmin();
+  }
+
+  if (btnNavAdmin) btnNavAdmin.addEventListener('click', bukaLoginAdmin);
+  if (linkFooterAdmin) linkFooterAdmin.addEventListener('click', bukaLoginAdmin);
+  if (btnTutupModal) btnTutupModal.addEventListener('click', tutupModalAdmin);
+  if (modalAdmin) {
+    modalAdmin.addEventListener('click', function(e) {
+      if (e.target === modalAdmin) tutupModalAdmin();
+    });
+  }
+
+  // Jika dibuka dengan ?login=admin (mis. redirect sesi habis), buka modal otomatis
+  if (getUrlParam('login') === 'admin') {
+    bukaLoginAdmin();
+  }
+
   panggilServer('getPengaturan', undefined, function(data) {
     var aktif = String(data['tracer_aktif']).toUpperCase() === 'TRUE';
     var buka  = data['periode_buka'];

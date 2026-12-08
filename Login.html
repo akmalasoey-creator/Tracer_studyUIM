@@ -65,132 +65,20 @@
 <?!= include('Script'); ?>
 <script>
 (function() {
-  var stepEmail = document.getElementById('adm-step-email');
-  var stepOtp   = document.getElementById('adm-step-otp');
-
-  var emailInput = document.getElementById('adm-email');
-  var emailErr   = document.getElementById('adm-email-error');
-  var btnKirim   = document.getElementById('btn-adm-kirim-otp');
-
-  var kodeInput  = document.getElementById('adm-kode');
-  var kodeErr    = document.getElementById('adm-kode-error');
-  var btnMasuk   = document.getElementById('btn-adm-masuk');
-  var sentEmail  = document.getElementById('adm-sent-email');
-  var btnGanti   = document.getElementById('btn-adm-ganti-email');
-  var btnResend  = document.getElementById('btn-adm-resend');
-
-  var emailAktif = '';
-
-  // Auto-cek jika sesi admin sudah aktif
-  var sesi = ambilSesiAdmin();
-  if (sesi && sesi.token) {
-    tampilLoading(true);
-    google.script.run
-      .withSuccessHandler(function(res) {
-        tampilLoading(false);
-        if (res && res.ok) {
-          navigasiKe('admin');
-        } else {
-          hapusSesiAdmin();
-        }
-      })
-      .withFailureHandler(function() {
-        tampilLoading(false);
-        hapusSesiAdmin();
-      })
-      .cekAksesAdmin(sesi.token, 'pengamat');
-  }
-
-  btnKirim.addEventListener('click', function() {
-    var em = (emailInput.value || '').trim().toLowerCase();
-    if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
-      emailErr.textContent = 'Masukkan alamat email yang valid.';
-      emailErr.classList.add('visible');
-      return;
-    }
-    emailErr.textContent = '';
-    emailErr.classList.remove('visible');
-    tampilLoading(true);
-
-    google.script.run
-      .withSuccessHandler(function(res) {
-        tampilLoading(false);
-        if (res && res.ok) {
-          emailAktif = em;
-          sentEmail.textContent = em;
-          stepEmail.style.display = 'none';
-          stepOtp.style.display = 'block';
-          tampilToast('Kode OTP berhasil dikirim.', 'sukses');
-          kodeInput.focus();
-        } else {
-          emailErr.textContent = (res && res.pesan) ? res.pesan : 'Gagal mengirim OTP.';
-          emailErr.classList.add('visible');
-        }
-      })
-      .withFailureHandler(function(err) {
-        tampilLoading(false);
-        emailErr.textContent = (err && err.message) ? err.message : 'Koneksi gagal.';
-        emailErr.classList.add('visible');
-      })
-      .kirimOtpAdmin(em);
+  var otpCtrl = initAdminOtpUI({
+    stepEmail:  'adm-step-email',
+    stepOtp:    'adm-step-otp',
+    emailInput: 'adm-email',
+    emailErr:   'adm-email-error',
+    btnKirim:   'btn-adm-kirim-otp',
+    kodeInput:  'adm-kode',
+    kodeErr:    'adm-kode-error',
+    btnMasuk:   'btn-adm-masuk',
+    sentEmail:  'adm-sent-email',
+    btnGanti:   'btn-adm-ganti-email',
+    btnResend:  'btn-adm-resend'
   });
-
-  btnResend.addEventListener('click', function() {
-    if (!emailAktif) return;
-    tampilLoading(true);
-    google.script.run
-      .withSuccessHandler(function(res) {
-        tampilLoading(false);
-        if (res && res.ok) {
-          tampilToast('Kode OTP baru telah dikirim.', 'sukses');
-        } else {
-          tampilToast((res && res.pesan) ? res.pesan : 'Gagal kirim ulang OTP.', 'error');
-        }
-      })
-      .withFailureHandler(function() {
-        tampilLoading(false);
-        tampilToast('Koneksi gagal.', 'error');
-      })
-      .kirimOtpAdmin(emailAktif);
-  });
-
-  btnGanti.addEventListener('click', function() {
-    stepOtp.style.display = 'none';
-    stepEmail.style.display = 'block';
-    kodeInput.value = '';
-    kodeErr.textContent = '';
-    kodeErr.classList.remove('visible');
-  });
-
-  btnMasuk.addEventListener('click', function() {
-    var kd = (kodeInput.value || '').trim();
-    if (!kd || kd.length !== 6) {
-      kodeErr.textContent = 'Masukkan 6 digit kode OTP.';
-      kodeErr.classList.add('visible');
-      return;
-    }
-    kodeErr.textContent = '';
-    kodeErr.classList.remove('visible');
-    tampilLoading(true);
-
-    google.script.run
-      .withSuccessHandler(function(res) {
-        tampilLoading(false);
-        if (res && res.ok) {
-          simpanSesiAdmin(res.data.token, res.data.user);
-          navigasiKe('admin');
-        } else {
-          kodeErr.textContent = (res && res.pesan) ? res.pesan : 'Kode OTP salah atau kadaluarsa.';
-          kodeErr.classList.add('visible');
-        }
-      })
-      .withFailureHandler(function(err) {
-        tampilLoading(false);
-        kodeErr.textContent = (err && err.message) ? err.message : 'Gagal memverifikasi OTP.';
-        kodeErr.classList.add('visible');
-      })
-      .verifikasiOtpAdmin(emailAktif, kd);
-  });
+  if (otpCtrl) otpCtrl.cekSesiDanMasuk();
 })();
 </script>
 </body>
